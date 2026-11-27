@@ -13,29 +13,33 @@ import android.view.ViewGroup
 import android.widget.*
 import android.text.TextWatcher
 import android.text.Editable
+import android.text.TextUtils
+import android.content.pm.ResolveInfo
 import kotlin.math.abs
 
 class MainActivity : Activity() {
 
-    private val bg = Color.rgb(23, 26, 32)
-    private val panel = Color.rgb(38, 42, 50)
-    private val white = Color.WHITE
-    private val muted = Color.LTGRAY
+    private val bgColor = Color.rgb(25, 28, 34)
+    private val panelColor = Color.rgb(43, 47, 56)
+    private val textColor = Color.WHITE
+    private val mutedColor = Color.LTGRAY
 
     private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
     private lateinit var drawer: LinearLayout
-    private lateinit var pageContainer: LinearLayout
+    private lateinit var pageContainer: FrameLayout
     private lateinit var pageIndicator: TextView
+    private lateinit var appGrid: GridLayout
+    private lateinit var search: EditText
 
     private var currentPage = 0
     private val totalPages = 2
     private var drawerOpen = false
 
-    private var startX = 0f
-    private var startY = 0f
+    private var downX = 0f
+    private var downY = 0f
 
-    private val apps by lazy {
+    private val apps: List<ResolveInfo> by lazy {
         packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(
                 Intent.CATEGORY_LAUNCHER
@@ -60,113 +64,129 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        buildHome()
+        buildDrawer()
+
         root = FrameLayout(this).apply {
-            setBackgroundColor(bg)
+            setBackgroundColor(bgColor)
+            addView(
+                home,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                drawer,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
         }
 
-        createHome()
-        createDrawer()
-
+        drawer.visibility = View.GONE
         setContentView(root)
-        showHome()
+
+        updatePage()
     }
 
-    private fun createHome() {
+    private fun buildHome() {
         home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(30), dp(22), dp(18))
-            setBackgroundColor(bg)
-        }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(35), 0, dp(45))
+            setBackgroundColor(bgColor)
+            setPadding(dp(22), dp(35), dp(22), dp(18))
         }
 
         val clock = TextClock(this).apply {
             format12Hour = "h:mm"
             format24Hour = "HH:mm"
-            textSize = 58f
+            textSize = 54f
             typeface = Typeface.create(
-                "sans-serif-medium", Typeface.NORMAL
+                "sans-serif",
+                Typeface.NORMAL
             )
-            setTextColor(white)
-            gravity = Gravity.CENTER
+            setTextColor(textColor)
         }
 
         val date = TextClock(this).apply {
             format12Hour = "EEEE, MMMM d"
             format24Hour = "EEEE, MMMM d"
-            textSize = 13f
-            setTextColor(muted)
-            gravity = Gravity.CENTER
+            textSize = 14f
+            setTextColor(mutedColor)
         }
 
-        header.addView(clock)
-        header.addView(date)
-
-        pageContainer = LinearLayout(this).apply {
+        val clockArea = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            addView(clock)
+            addView(date)
+        }
+
+        pageContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+
+        pageContainer.setOnTouchListener { _, event ->
+            handleHomeGesture(event)
         }
 
         pageIndicator = TextView(this).apply {
             textSize = 13f
-            setTextColor(muted)
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(12))
+            setTextColor(mutedColor)
+            setPadding(0, dp(10), 0, dp(12))
         }
 
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = rounded(panel, 22)
-            setPadding(dp(8), dp(12), dp(8), dp(12))
+            background = rounded(panelColor, 22)
+            setPadding(dp(8), dp(10), dp(8), dp(10))
         }
 
-        val dockNames = listOf("Phone", "Messages", "Chrome", "Camera")
+        val dockApps = findDockApps()
 
-        dockNames.forEach { name ->
-            val app = apps.firstOrNull {
-                it.loadLabel(packageManager).toString()
-                    .equals(name, ignoreCase = true)
-            }
-
-            val item = TextView(this).apply {
-                text = if (app != null) {
-                    app.loadLabel(packageManager).toString()
-                } else {
-                    name
-                }
-                textSize = 10f
-                setTextColor(white)
+        dockApps.forEach { info ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isClickable = true
-                setPadding(dp(5), dp(8), dp(5), dp(8))
+                isFocusable = true
+                setPadding(dp(8), dp(4), dp(8), dp(4))
 
                 setOnClickListener {
-                    if (app != null) launchApp(app)
+                    launchApp(info)
                 }
             }
 
+            val icon = ImageView(this).apply {
+                setImageDrawable(info.loadIcon(packageManager))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+
+            item.addView(
+                icon,
+                LinearLayout.LayoutParams(dp(38), dp(38))
+            )
+
+            val label = TextView(this).apply {
+                text = info.loadLabel(packageManager).toString()
+                textSize = 9f
+                setTextColor(textColor)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+
+            item.addView(label)
             dock.addView(
                 item,
-                LinearLayout.LayoutParams(0, dp(48), 1f)
+                LinearLayout.LayoutParams(0, dp(58), 1f)
             )
         }
 
-        val drawerButton = TextView(this).apply {
-            text = "↑  APPLICATIONS"
-            textSize = 11f
-            letterSpacing = 0.15f
-            setTextColor(muted)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(15), 0, dp(5))
-            setOnClickListener { showDrawer() }
-        }
+        home.addView(clockArea)
 
-        home.addView(header)
         home.addView(
             pageContainer,
             LinearLayout.LayoutParams(
@@ -175,139 +195,154 @@ class MainActivity : Activity() {
                 1f
             )
         )
-        home.addView(pageIndicator)
-        home.addView(dock)
-        home.addView(drawerButton)
 
-        updatePage()
+        home.addView(pageIndicator)
+
+        home.addView(
+            dock,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(78)
+            )
+        )
+    }
+
+    private fun findDockApps(): List<ResolveInfo> {
+        val preferred = listOf(
+            "phone",
+            "messages",
+            "chrome",
+            "camera"
+        )
+
+        val selected = mutableListOf<ResolveInfo>()
+
+        preferred.forEach { keyword ->
+            val match = apps.firstOrNull {
+                it.loadLabel(packageManager).toString()
+                    .contains(keyword, ignoreCase = true)
+            }
+
+            if (match != null && !selected.contains(match)) {
+                selected.add(match)
+            }
+        }
+
+        if (selected.isEmpty()) {
+            return apps.take(4)
+        }
+
+        return selected
     }
 
     private fun updatePage() {
         pageContainer.removeAllViews()
 
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-
-        val message = TextView(this).apply {
+        val pageLabel = TextView(this).apply {
             text = if (currentPage == 0) {
                 "YOUR SPACE"
             } else {
                 "PAGE ${currentPage + 1}"
             }
+
             textSize = 12f
-            letterSpacing = 0.2f
-            setTextColor(muted)
+            letterSpacing = 0.18f
+            setTextColor(mutedColor)
             gravity = Gravity.CENTER
         }
 
-        page.addView(message)
-
         pageContainer.addView(
-            page,
-            LinearLayout.LayoutParams(
+            pageLabel,
+            FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
 
-        pageIndicator.text = buildString {
-            repeat(totalPages) { index ->
-                append(if (index == currentPage) "●  " else "○  ")
-            }
-        }
+        pageIndicator.text = "●  ".repeat(currentPage + 1) +
+            "○  ".repeat(totalPages - currentPage - 1)
     }
 
-    private fun createDrawer() {
-        drawer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(28), dp(18), dp(12))
-            setBackgroundColor(bg)
-            visibility = View.GONE
+    private fun handleHomeGesture(event: MotionEvent): Boolean {
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                return true
+            }
+
+            MotionEvent.ACTION_UP -> {
+                val dx = event.x - downX
+                val dy = event.y - downY
+
+                if (abs(dx) > dp(55) && abs(dx) > abs(dy)) {
+                    currentPage = if (dx < 0) {
+                        (currentPage + 1).coerceAtMost(totalPages - 1)
+                    } else {
+                        (currentPage - 1).coerceAtLeast(0)
+                    }
+
+                    updatePage()
+                    return true
+                }
+
+                if (dy < -dp(55) && abs(dy) > abs(dx)) {
+                    showDrawer()
+                    return true
+                }
+
+                return true
+            }
         }
 
-        val title = TextView(this).apply {
+        return true
+    }
+
+    private fun buildDrawer() {
+        drawer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bgColor)
+            setPadding(dp(18), dp(24), dp(18), dp(12))
+        }
+
+        val header = TextView(this).apply {
             text = "NEXIS"
             textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(white)
+            setTextColor(textColor)
         }
 
         val subtitle = TextView(this).apply {
             text = "APPLICATIONS"
             textSize = 11f
             letterSpacing = 0.2f
-            setTextColor(muted)
+            setTextColor(mutedColor)
             setPadding(0, dp(4), 0, dp(20))
         }
 
-        val search = EditText(this).apply {
+        search = EditText(this).apply {
             hint = "Search applications..."
             textSize = 14f
-            setTextColor(white)
-            setHintTextColor(muted)
+            setTextColor(textColor)
+            setHintTextColor(mutedColor)
             setSingleLine(true)
-            background = rounded(panel, 14)
+            background = rounded(panelColor, 14)
             setPadding(dp(14), 0, dp(14), 0)
         }
 
         val scroll = ScrollView(this)
-        val grid = GridLayout(this).apply {
+
+        appGrid = GridLayout(this).apply {
             columnCount = 4
             useDefaultMargins = false
         }
 
-        fun showApps(query: String = "") {
-            grid.removeAllViews()
-
-            val filtered = apps.filter {
-                it.loadLabel(packageManager).toString()
-                    .contains(query, ignoreCase = true)
-            }
-
-            filtered.forEach { info ->
-                val item = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(3), dp(12), dp(3), dp(12))
-
-                    setOnClickListener {
-                        launchApp(info)
-                    }
-                }
-
-                val icon = ImageView(this).apply {
-                    setImageDrawable(info.loadIcon(packageManager))
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                }
-
-                item.addView(icon, LinearLayout.LayoutParams(
-                    dp(48), dp(48)
-                ))
-
-                val name = TextView(this).apply {
-                    text = info.loadLabel(packageManager).toString()
-                    textSize = 10f
-                    setTextColor(white)
-                    gravity = Gravity.CENTER
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(0, dp(6), 0, 0)
-                }
-
-                item.addView(name)
-
-                val params = GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = dp(88)
-                    columnSpec = GridLayout.spec(
-                        GridLayout.UNDEFINED, 1f
-                    )
-                }
-
-                grid.addView(item, params)
-            }
+        val emptyMessage = TextView(this).apply {
+            text = "No applications found"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(mutedColor)
+            visibility = View.GONE
         }
 
         search.addTextChangedListener(object : TextWatcher {
@@ -320,18 +355,42 @@ class MainActivity : Activity() {
                 s: CharSequence?, start: Int,
                 before: Int, count: Int
             ) {
-                showApps(s.toString())
+                showApps(s.toString(), emptyMessage)
             }
 
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        showApps()
-        scroll.addView(grid)
+        scroll.addView(appGrid)
 
-        drawer.addView(title)
+        val homeButton = TextView(this).apply {
+            text = "←  HOME"
+            textSize = 12f
+            setTextColor(mutedColor)
+            setPadding(0, dp(12), 0, dp(8))
+            setOnClickListener {
+                showHome()
+            }
+        }
+
+        drawer.addView(header)
         drawer.addView(subtitle)
-        drawer.addView(search)
+
+        drawer.addView(
+            search,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48)
+            )
+        )
+
+        drawer.addView(
+            emptyMessage,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(55)
+            )
+        )
 
         drawer.addView(
             scroll,
@@ -342,16 +401,73 @@ class MainActivity : Activity() {
             )
         )
 
-        root.addView(
-            drawer,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
+        drawer.addView(homeButton)
+
+        showApps("", emptyMessage)
     }
 
-    private fun launchApp(info: android.content.pm.ResolveInfo) {
+    private fun showApps(
+        query: String,
+        emptyMessage: TextView
+    ) {
+        appGrid.removeAllViews()
+
+        val filtered = apps.filter {
+            it.loadLabel(packageManager).toString()
+                .contains(query, ignoreCase = true)
+        }
+
+        emptyMessage.visibility =
+            if (filtered.isEmpty()) View.VISIBLE else View.GONE
+
+        filtered.forEach { info ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(12), dp(3), dp(12))
+                isClickable = true
+                isFocusable = true
+
+                setOnClickListener {
+                    launchApp(info)
+                }
+            }
+
+            val icon = ImageView(this).apply {
+                setImageDrawable(info.loadIcon(packageManager))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+
+            item.addView(
+                icon,
+                LinearLayout.LayoutParams(dp(48), dp(48))
+            )
+
+            val name = TextView(this).apply {
+                text = info.loadLabel(packageManager).toString()
+                textSize = 10f
+                setTextColor(textColor)
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(6), 0, 0)
+            }
+
+            item.addView(name)
+
+            val params = GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(88)
+                columnSpec = GridLayout.spec(
+                    GridLayout.UNDEFINED, 1f
+                )
+            }
+
+            appGrid.addView(item, params)
+        }
+    }
+
+    private fun launchApp(info: ResolveInfo) {
         val intent = packageManager.getLaunchIntentForPackage(
             info.activityInfo.packageName
         )
@@ -361,68 +477,28 @@ class MainActivity : Activity() {
                 startActivity(intent)
             } catch (_: Exception) {
                 Toast.makeText(
-                    this, "Unable to open application",
+                    this,
+                    "Unable to open application",
                     Toast.LENGTH_SHORT
                 ).show()
             }
         }
     }
 
+    private fun showDrawer() {
+        drawerOpen = true
+        drawer.visibility = View.VISIBLE
+        home.visibility = View.GONE
+        search.setText("")
+    }
+
     private fun showHome() {
         drawerOpen = false
         drawer.visibility = View.GONE
         home.visibility = View.VISIBLE
-
-        if (home.parent == null) {
-            root.addView(home)
-        }
-
-        home.bringToFront()
     }
 
-    private fun showDrawer() {
-        drawerOpen = true
-        home.visibility = View.GONE
-        drawer.visibility = View.VISIBLE
-        drawer.bringToFront()
-    }
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> {
-                startX = event.x
-                startY = event.y
-            }
-
-            MotionEvent.ACTION_UP -> {
-                val dx = event.x - startX
-                val dy = event.y - startY
-
-                if (abs(dx) > dp(90) && abs(dx) > abs(dy)) {
-                    if (!drawerOpen) {
-                        if (dx < 0 && currentPage < totalPages - 1) {
-                            currentPage++
-                            updatePage()
-                        } else if (dx > 0 && currentPage > 0) {
-                            currentPage--
-                            updatePage()
-                        }
-                    }
-                }
-
-                if (dy < -dp(100) && abs(dy) > abs(dx)) {
-                    if (!drawerOpen) showDrawer()
-                }
-
-                if (dy > dp(100) && abs(dy) > abs(dx)) {
-                    if (drawerOpen) showHome()
-                }
-            }
-        }
-
-        return super.dispatchTouchEvent(event)
-    }
-
+    @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
         if (drawerOpen) {
             showHome()
