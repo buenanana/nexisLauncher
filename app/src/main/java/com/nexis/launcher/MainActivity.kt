@@ -411,11 +411,41 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
 
+        
+        var scrollStartX = 0f
+        var scrollStartY = 0f
+
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
+
             addView(appGrid)
+
+            setOnTouchListener { view, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        scrollStartX = event.x
+                        scrollStartY = event.y
+                    }
+
+                    MotionEvent.ACTION_UP -> {
+                        val dx = event.x - scrollStartX
+                        val dy = event.y - scrollStartY
+
+                        val verticalSwipe =
+                            dy > dp(35) &&
+                            abs(dy) > abs(dx) * 1.2f
+
+                        if (scrollY == 0 && verticalSwipe) {
+                            closeDrawer()
+                        }
+                    }
+                }
+
+                false
+            }
         }
+
 
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(
