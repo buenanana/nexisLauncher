@@ -2,6 +2,7 @@ package com.nexis.launcher
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -9,7 +10,9 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.*
 import android.text.TextWatcher
 import android.text.Editable
@@ -19,25 +22,21 @@ import kotlin.math.abs
 
 class MainActivity : Activity() {
 
-    private val bgColor = Color.rgb(25, 28, 34)
     private val panelColor = Color.rgb(43, 47, 56)
     private val textColor = Color.WHITE
     private val mutedColor = Color.LTGRAY
 
-    private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
     private lateinit var drawer: LinearLayout
-    private lateinit var pageContainer: FrameLayout
+    private lateinit var pageContainer: SwipeFrameLayout
     private lateinit var pageIndicator: TextView
     private lateinit var appGrid: GridLayout
     private lateinit var search: EditText
+    private lateinit var emptyMessage: TextView
 
     private var currentPage = 0
     private val totalPages = 2
     private var drawerOpen = false
-
-    private var downX = 0f
-    private var downY = 0f
 
     private val apps: List<ResolveInfo> by lazy {
         packageManager.queryIntentActivities(
@@ -64,11 +63,20 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Display the Android system wallpaper behind Nexis.
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
+        )
+        window.setBackgroundDrawableResource(
+            android.R.color.transparent
+        )
+
         buildHome()
         buildDrawer()
 
-        root = FrameLayout(this).apply {
-            setBackgroundColor(bgColor)
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+
             addView(
                 home,
                 FrameLayout.LayoutParams(
@@ -76,6 +84,7 @@ class MainActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             )
+
             addView(
                 drawer,
                 FrameLayout.LayoutParams(
@@ -90,6 +99,8 @@ class MainActivity : Activity() {
 
         updatePage()
     }
+
+    // HOME SCREEN
 
     private fun buildHome() {
         home = LinearLayout(this).apply {
@@ -122,13 +133,25 @@ class MainActivity : Activity() {
             addView(date)
         }
 
-        pageContainer = FrameLayout(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
+        pageContainer = SwipeFrameLayout(this) { direction ->
+            when (direction) {
+                "up" -> showDrawer()
+
+                "left" -> {
+                    currentPage =
+                        (currentPage + 1).coerceAtMost(totalPages - 1)
+                    updatePage()
+                }
+
+                "right" -> {
+                    currentPage =
+                        (currentPage - 1).coerceAtLeast(0)
+                    updatePage()
+                }
+            }
         }
 
-        pageContainer.setOnTouchListener { _, event ->
-            handleHomeGesture(event)
-        }
+        pageContainer.setBackgroundColor(Color.TRANSPARENT)
 
         pageIndicator = TextView(this).apply {
             textSize = 13f
@@ -144,9 +167,7 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(10), dp(8), dp(10))
         }
 
-        val dockApps = findDockApps()
-
-        dockApps.forEach { info ->
+        findDockApps().forEach { info ->
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -179,6 +200,7 @@ class MainActivity : Activity() {
             }
 
             item.addView(label)
+
             dock.addView(
                 item,
                 LinearLayout.LayoutParams(0, dp(58), 1f)
@@ -259,49 +281,17 @@ class MainActivity : Activity() {
             )
         )
 
-        pageIndicator.text = "●  ".repeat(currentPage + 1) +
+        pageIndicator.text =
+            "●  ".repeat(currentPage + 1) +
             "○  ".repeat(totalPages - currentPage - 1)
     }
 
-    private fun handleHomeGesture(event: MotionEvent): Boolean {
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = event.x
-                downY = event.y
-                return true
-            }
-
-            MotionEvent.ACTION_UP -> {
-                val dx = event.x - downX
-                val dy = event.y - downY
-
-                if (abs(dx) > dp(35) && abs(dx) > abs(dy) * 1.2f) {
-                    currentPage = if (dx < 0) {
-                        (currentPage + 1).coerceAtMost(totalPages - 1)
-                    } else {
-                        (currentPage - 1).coerceAtLeast(0)
-                    }
-
-                    updatePage()
-                    return true
-                }
-
-                if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
-                    showDrawer()
-                    return true
-                }
-
-                return true
-            }
-        }
-
-        return true
-    }
+    // APP DRAWER
 
     private fun buildDrawer() {
         drawer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.Transparent)
+            setBackgroundColor(Color.rgb(25, 28, 34))
             setPadding(dp(18), dp(24), dp(18), dp(12))
         }
 
@@ -337,7 +327,7 @@ class MainActivity : Activity() {
             useDefaultMargins = false
         }
 
-        val emptyMessage = TextView(this).apply {
+        emptyMessage = TextView(this).apply {
             text = "No applications found"
             textSize = 14f
             gravity = Gravity.CENTER
@@ -347,15 +337,19 @@ class MainActivity : Activity() {
 
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(
-                s: CharSequence?, start: Int,
-                count: Int, after: Int
+                s: CharSequence?,
+                start: Int,
+                count: Int,
+                after: Int
             ) {}
 
             override fun onTextChanged(
-                s: CharSequence?, start: Int,
-                before: Int, count: Int
+                s: CharSequence?,
+                start: Int,
+                before: Int,
+                count: Int
             ) {
-                showApps(s.toString(), emptyMessage)
+                showApps(s.toString())
             }
 
             override fun afterTextChanged(s: Editable?) {}
@@ -368,6 +362,7 @@ class MainActivity : Activity() {
             textSize = 12f
             setTextColor(mutedColor)
             setPadding(0, dp(12), 0, dp(8))
+
             setOnClickListener {
                 showHome()
             }
@@ -403,13 +398,10 @@ class MainActivity : Activity() {
 
         drawer.addView(homeButton)
 
-        showApps("", emptyMessage)
+        showApps("")
     }
 
-    private fun showApps(
-        query: String,
-        emptyMessage: TextView
-    ) {
+    private fun showApps(query: String) {
         appGrid.removeAllViews()
 
         val filtered = apps.filter {
@@ -459,13 +451,16 @@ class MainActivity : Activity() {
                 width = 0
                 height = dp(88)
                 columnSpec = GridLayout.spec(
-                    GridLayout.UNDEFINED, 1f
+                    GridLayout.UNDEFINED,
+                    1f
                 )
             }
 
             appGrid.addView(item, params)
         }
     }
+
+    // APP LAUNCHING
 
     private fun launchApp(info: ResolveInfo) {
         val intent = packageManager.getLaunchIntentForPackage(
@@ -484,6 +479,8 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    // NAVIGATION
 
     private fun showDrawer() {
         drawerOpen = true
@@ -504,6 +501,95 @@ class MainActivity : Activity() {
             showHome()
         } else {
             super.onBackPressed()
+        }
+    }
+
+    // SWIPE DETECTION
+
+    private inner class SwipeFrameLayout(
+        context: Context,
+        val onSwipe: (String) -> Unit
+    ) : FrameLayout(context) {
+
+        private var startX = 0f
+        private var startY = 0f
+        private var tracking = false
+
+        private val touchSlop =
+            ViewConfiguration.get(context).scaledTouchSlop
+
+        override fun onInterceptTouchEvent(
+            event: MotionEvent
+        ): Boolean {
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.x
+                    startY = event.y
+                    tracking = true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    if (tracking) {
+                        val dx = event.x - startX
+                        val dy = event.y - startY
+
+                        if (
+                            abs(dx) > touchSlop ||
+                            abs(dy) > touchSlop
+                        ) {
+                            return true
+                        }
+                    }
+                }
+            }
+
+            return super.onInterceptTouchEvent(event)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.x
+                    startY = event.y
+                    tracking = true
+                    return true
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    if (tracking) {
+                        val dx = event.x - startX
+                        val dy = event.y - startY
+
+                        if (
+                            abs(dy) > dp(35) &&
+                            abs(dy) > abs(dx) * 1.2f
+                        ) {
+                            if (dy < 0) {
+                                onSwipe("up")
+                            }
+                        } else if (
+                            abs(dx) > dp(35) &&
+                            abs(dx) > abs(dy) * 1.2f
+                        ) {
+                            if (dx < 0) {
+                                onSwipe("left")
+                            } else {
+                                onSwipe("right")
+                            }
+                        }
+                    }
+
+                    tracking = false
+                    return true
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    tracking = false
+                    return true
+                }
+            }
+
+            return true
         }
     }
 }
