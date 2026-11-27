@@ -48,7 +48,7 @@ class MainActivity : Activity() {
             textSize = 14f
             setTextColor(textColor)
             setHintTextColor(mutedColor)
-            singleLine = true
+            setSingleLine(true)
             background = GradientDrawable().apply {
                 setColor(Color.rgb(43, 47, 56))
                 cornerRadius = dp(14).toFloat()
