@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.*
 import android.text.TextWatcher
@@ -29,8 +30,8 @@ class MainActivity : Activity() {
 
     private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
-    private lateinit var drawer: SwipeFrameLayout
-    private lateinit var pageContainer: SwipeFrameLayout
+    private lateinit var drawer: FrameLayout
+    private lateinit var pageContainer: HomeSwipeLayout
     private lateinit var pageIndicator: TextView
     private lateinit var appGrid: GridLayout
     private lateinit var search: EditText
@@ -41,7 +42,7 @@ class MainActivity : Activity() {
     private var drawerOpen = false
     private var navigatingPage = false
 
-    private val animationDuration = 240L
+    private val animationDuration = 150L
 
     private val apps: List<ResolveInfo> by lazy {
         packageManager.queryIntentActivities(
@@ -75,8 +76,6 @@ class MainActivity : Activity() {
         window.setBackgroundDrawableResource(
             android.R.color.transparent
         )
-
-        window.decorView.setBackgroundColor(Color.TRANSPARENT)
 
         buildHome()
         buildDrawer()
@@ -140,11 +139,7 @@ class MainActivity : Activity() {
             addView(date)
         }
 
-        pageContainer = SwipeFrameLayout(
-            this,
-            setOf("up", "left", "right")
-        ) { direction ->
-
+        pageContainer = HomeSwipeLayout(this) { direction ->
             when (direction) {
                 "up" -> showDrawer()
                 "left" -> changePage(1)
@@ -258,11 +253,12 @@ class MainActivity : Activity() {
         return selected
     }
 
+    // HOME PAGE NAVIGATION
+
     private fun changePage(direction: Int) {
         if (navigatingPage || drawerOpen) return
 
         val nextPage = currentPage + direction
-
         if (nextPage !in 0 until totalPages) return
 
         navigatingPage = true
@@ -334,24 +330,62 @@ class MainActivity : Activity() {
     // APP DRAWER
 
     private fun buildDrawer() {
-
-        drawer = SwipeFrameLayout(
-            this,
-            setOf("down")
-        ) { direction ->
-            if (direction == "down") {
-                closeDrawer()
-            }
+        drawer = FrameLayout(this).apply {
+            setBackgroundColor(
+                Color.argb(218, 25, 28, 34)
+            )
         }
-
-        drawer.setBackgroundColor(
-            Color.argb(218, 25, 28, 34)
-        )
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(35), dp(18), dp(18))
+            setPadding(dp(18), 0, dp(18), dp(18))
             setBackgroundColor(Color.TRANSPARENT)
+        }
+
+        // Swipe-down grab area. Only this area handles closing.
+        val handleArea = FrameLayout(this).apply {
+            isClickable = true
+        }
+
+        val handle = View(this).apply {
+            background = rounded(
+                Color.argb(150, 220, 220, 220),
+                10
+            )
+        }
+
+        handleArea.addView(
+            handle,
+            FrameLayout.LayoutParams(
+                dp(42),
+                dp(4),
+                Gravity.CENTER
+            )
+        )
+
+        var handleStartY = 0f
+
+        handleArea.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    handleStartY = event.rawY
+                    true
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    val distance = event.rawY - handleStartY
+
+                    if (distance > dp(18)) {
+                        closeDrawer()
+                    }
+
+                    true
+                }
+
+                MotionEvent.ACTION_CANCEL -> true
+
+                else -> true
+            }
         }
 
         search = EditText(this).apply {
@@ -379,6 +413,7 @@ class MainActivity : Activity() {
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
             addView(appGrid)
         }
 
@@ -401,6 +436,14 @@ class MainActivity : Activity() {
 
             override fun afterTextChanged(s: Editable?) {}
         })
+
+        content.addView(
+            handleArea,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(34)
+            )
+        )
 
         content.addView(
             search,
@@ -524,18 +567,31 @@ class MainActivity : Activity() {
         if (drawerOpen) return
 
         drawerOpen = true
-        search.setText("")
+
+        // Only clear the search if it actually contains text.
+        // Avoid rebuilding the entire app grid unnecessarily.
+        if (search.text.isNotEmpty()) {
+            search.setText("")
+        }
 
         drawer.animate().cancel()
+
         drawer.visibility = View.VISIBLE
         drawer.alpha = 0f
-        drawer.translationY = root.height.toFloat()
+
+        val distance = if (root.height > 0) {
+            root.height.toFloat()
+        } else {
+            resources.displayMetrics.heightPixels.toFloat()
+        }
+
+        drawer.translationY = distance
 
         drawer.animate()
             .translationY(0f)
             .alpha(1f)
             .setDuration(animationDuration)
-            .setInterpolator(AccelerateDecelerateInterpolator())
+            .setInterpolator(DecelerateInterpolator())
             .start()
     }
 
@@ -546,11 +602,17 @@ class MainActivity : Activity() {
 
         drawer.animate().cancel()
 
+        val distance = if (root.height > 0) {
+            root.height.toFloat()
+        } else {
+            resources.displayMetrics.heightPixels.toFloat()
+        }
+
         drawer.animate()
-            .translationY(root.height.toFloat())
+            .translationY(distance)
             .alpha(0f)
             .setDuration(animationDuration)
-            .setInterpolator(AccelerateDecelerateInterpolator())
+            .setInterpolator(DecelerateInterpolator())
             .withEndAction {
                 drawer.visibility = View.GONE
                 drawer.translationY = 0f
@@ -570,11 +632,10 @@ class MainActivity : Activity() {
         }
     }
 
-    // SWIPE DETECTION
+    // HOME SCREEN SWIPE DETECTION
 
-    private inner class SwipeFrameLayout(
+    private inner class HomeSwipeLayout(
         context: Context,
-        private val allowedDirections: Set<String>,
         private val onSwipe: (String) -> Unit
     ) : FrameLayout(context) {
 
@@ -588,7 +649,6 @@ class MainActivity : Activity() {
         override fun onInterceptTouchEvent(
             event: MotionEvent
         ): Boolean {
-
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.x
@@ -601,20 +661,18 @@ class MainActivity : Activity() {
                         val dx = event.x - startX
                         val dy = event.y - startY
 
-                        val horizontal = abs(dx) > abs(dy) * 1.2f
-                        val vertical = abs(dy) > abs(dx) * 1.2f
+                        val horizontal =
+                            abs(dx) > abs(dy) * 1.2f
 
-                        val shouldIntercept =
-                            (horizontal &&
-                                abs(dx) > touchSlop &&
-                                (if (dx < 0) "left" else "right")
-                                    in allowedDirections) ||
-                            (vertical &&
-                                abs(dy) > touchSlop &&
-                                (if (dy < 0) "up" else "down")
-                                    in allowedDirections)
+                        val vertical =
+                            abs(dy) > abs(dx) * 1.2f
 
-                        if (shouldIntercept) return true
+                        if (
+                            (horizontal && abs(dx) > touchSlop) ||
+                            (vertical && dy < -touchSlop)
+                        ) {
+                            return true
+                        }
                     }
                 }
 
@@ -640,28 +698,18 @@ class MainActivity : Activity() {
                         val dx = event.x - startX
                         val dy = event.y - startY
 
-                        val direction = if (
-                            abs(dy) > abs(dx) * 1.2f
-                        ) {
-                            if (dy < 0) "up" else "down"
-                        } else if (
+                        if (
+                            abs(dx) > dp(35) &&
                             abs(dx) > abs(dy) * 1.2f
                         ) {
-                            if (dx < 0) "left" else "right"
-                        } else {
-                            ""
-                        }
-
-                        val distance = maxOf(
-                            abs(dx),
-                            abs(dy)
-                        )
-
-                        if (
-                            distance > dp(35) &&
-                            direction in allowedDirections
+                            onSwipe(
+                                if (dx < 0) "left" else "right"
+                            )
+                        } else if (
+                            dy < -dp(35) &&
+                            abs(dy) > abs(dx) * 1.2f
                         ) {
-                            onSwipe(direction)
+                            onSwipe("up")
                         }
                     }
 
