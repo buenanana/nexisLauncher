@@ -1,4 +1,3 @@
-
 package com.nexis.launcher
 
 import android.app.Activity
