@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -13,11 +14,11 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.*
 import android.text.TextWatcher
 import android.text.Editable
 import android.text.TextUtils
-import android.content.pm.ResolveInfo
 import kotlin.math.abs
 
 class MainActivity : Activity() {
@@ -26,8 +27,9 @@ class MainActivity : Activity() {
     private val textColor = Color.WHITE
     private val mutedColor = Color.LTGRAY
 
+    private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
-    private lateinit var drawer: LinearLayout
+    private lateinit var drawer: SwipeFrameLayout
     private lateinit var pageContainer: SwipeFrameLayout
     private lateinit var pageIndicator: TextView
     private lateinit var appGrid: GridLayout
@@ -37,6 +39,9 @@ class MainActivity : Activity() {
     private var currentPage = 0
     private val totalPages = 2
     private var drawerOpen = false
+    private var navigatingPage = false
+
+    private val animationDuration = 240L
 
     private val apps: List<ResolveInfo> by lazy {
         packageManager.queryIntentActivities(
@@ -63,18 +68,20 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Display the Android system wallpaper behind Nexis.
         window.addFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
         )
+
         window.setBackgroundDrawableResource(
             android.R.color.transparent
         )
 
+        window.decorView.setBackgroundColor(Color.TRANSPARENT)
+
         buildHome()
         buildDrawer()
 
-        val root = FrameLayout(this).apply {
+        root = FrameLayout(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
 
             addView(
@@ -95,8 +102,8 @@ class MainActivity : Activity() {
         }
 
         drawer.visibility = View.GONE
-        setContentView(root)
 
+        setContentView(root)
         updatePage()
     }
 
@@ -133,21 +140,15 @@ class MainActivity : Activity() {
             addView(date)
         }
 
-        pageContainer = SwipeFrameLayout(this) { direction ->
+        pageContainer = SwipeFrameLayout(
+            this,
+            setOf("up", "left", "right")
+        ) { direction ->
+
             when (direction) {
                 "up" -> showDrawer()
-
-                "left" -> {
-                    currentPage =
-                        (currentPage + 1).coerceAtMost(totalPages - 1)
-                    updatePage()
-                }
-
-                "right" -> {
-                    currentPage =
-                        (currentPage - 1).coerceAtLeast(0)
-                    updatePage()
-                }
+                "left" -> changePage(1)
+                "right" -> changePage(-1)
             }
         }
 
@@ -257,6 +258,50 @@ class MainActivity : Activity() {
         return selected
     }
 
+    private fun changePage(direction: Int) {
+        if (navigatingPage || drawerOpen) return
+
+        val nextPage = currentPage + direction
+
+        if (nextPage !in 0 until totalPages) return
+
+        navigatingPage = true
+
+        val exitDistance = if (direction > 0) {
+            -pageContainer.width.toFloat()
+        } else {
+            pageContainer.width.toFloat()
+        }
+
+        pageContainer.animate().cancel()
+
+        pageContainer.animate()
+            .translationX(exitDistance)
+            .alpha(0.25f)
+            .setDuration(110)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .withEndAction {
+
+                currentPage = nextPage
+                updatePage()
+
+                pageContainer.translationX = -exitDistance
+
+                pageContainer.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(150)
+                    .setInterpolator(
+                        AccelerateDecelerateInterpolator()
+                    )
+                    .withEndAction {
+                        navigatingPage = false
+                    }
+                    .start()
+            }
+            .start()
+    }
+
     private fun updatePage() {
         pageContainer.removeAllViews()
 
@@ -289,25 +334,24 @@ class MainActivity : Activity() {
     // APP DRAWER
 
     private fun buildDrawer() {
-        drawer = LinearLayout(this).apply {
+
+        drawer = SwipeFrameLayout(
+            this,
+            setOf("down")
+        ) { direction ->
+            if (direction == "down") {
+                closeDrawer()
+            }
+        }
+
+        drawer.setBackgroundColor(
+            Color.argb(218, 25, 28, 34)
+        )
+
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(25, 28, 34))
-            setPadding(dp(18), dp(24), dp(18), dp(12))
-        }
-
-        val header = TextView(this).apply {
-            text = "NEXIS"
-            textSize = 30f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(textColor)
-        }
-
-        val subtitle = TextView(this).apply {
-            text = "APPLICATIONS"
-            textSize = 11f
-            letterSpacing = 0.2f
-            setTextColor(mutedColor)
-            setPadding(0, dp(4), 0, dp(20))
+            setPadding(dp(18), dp(35), dp(18), dp(18))
+            setBackgroundColor(Color.TRANSPARENT)
         }
 
         search = EditText(this).apply {
@@ -320,8 +364,6 @@ class MainActivity : Activity() {
             setPadding(dp(14), 0, dp(14), 0)
         }
 
-        val scroll = ScrollView(this)
-
         appGrid = GridLayout(this).apply {
             columnCount = 4
             useDefaultMargins = false
@@ -333,6 +375,11 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(mutedColor)
             visibility = View.GONE
+        }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(appGrid)
         }
 
         search.addTextChangedListener(object : TextWatcher {
@@ -355,23 +402,7 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        scroll.addView(appGrid)
-
-        val homeButton = TextView(this).apply {
-            text = "←  HOME"
-            textSize = 12f
-            setTextColor(mutedColor)
-            setPadding(0, dp(12), 0, dp(8))
-
-            setOnClickListener {
-                showHome()
-            }
-        }
-
-        drawer.addView(header)
-        drawer.addView(subtitle)
-
-        drawer.addView(
+        content.addView(
             search,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -379,7 +410,7 @@ class MainActivity : Activity() {
             )
         )
 
-        drawer.addView(
+        content.addView(
             emptyMessage,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -387,7 +418,7 @@ class MainActivity : Activity() {
             )
         )
 
-        drawer.addView(
+        content.addView(
             scroll,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -396,7 +427,13 @@ class MainActivity : Activity() {
             )
         )
 
-        drawer.addView(homeButton)
+        drawer.addView(
+            content,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
 
         showApps("")
     }
@@ -413,6 +450,7 @@ class MainActivity : Activity() {
             if (filtered.isEmpty()) View.VISIBLE else View.GONE
 
         filtered.forEach { info ->
+
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -480,25 +518,53 @@ class MainActivity : Activity() {
         }
     }
 
-    // NAVIGATION
+    // DRAWER ANIMATIONS
 
     private fun showDrawer() {
+        if (drawerOpen) return
+
         drawerOpen = true
-        drawer.visibility = View.VISIBLE
-        home.visibility = View.GONE
         search.setText("")
+
+        drawer.animate().cancel()
+        drawer.visibility = View.VISIBLE
+        drawer.alpha = 0f
+        drawer.translationY = root.height.toFloat()
+
+        drawer.animate()
+            .translationY(0f)
+            .alpha(1f)
+            .setDuration(animationDuration)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .start()
     }
 
-    private fun showHome() {
+    private fun closeDrawer() {
+        if (!drawerOpen) return
+
         drawerOpen = false
-        drawer.visibility = View.GONE
-        home.visibility = View.VISIBLE
+
+        drawer.animate().cancel()
+
+        drawer.animate()
+            .translationY(root.height.toFloat())
+            .alpha(0f)
+            .setDuration(animationDuration)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .withEndAction {
+                drawer.visibility = View.GONE
+                drawer.translationY = 0f
+                drawer.alpha = 1f
+            }
+            .start()
     }
+
+    // BACK BUTTON
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
         if (drawerOpen) {
-            showHome()
+            closeDrawer()
         } else {
             super.onBackPressed()
         }
@@ -508,7 +574,8 @@ class MainActivity : Activity() {
 
     private inner class SwipeFrameLayout(
         context: Context,
-        val onSwipe: (String) -> Unit
+        private val allowedDirections: Set<String>,
+        private val onSwipe: (String) -> Unit
     ) : FrameLayout(context) {
 
         private var startX = 0f
@@ -521,6 +588,7 @@ class MainActivity : Activity() {
         override fun onInterceptTouchEvent(
             event: MotionEvent
         ): Boolean {
+
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.x
@@ -533,13 +601,25 @@ class MainActivity : Activity() {
                         val dx = event.x - startX
                         val dy = event.y - startY
 
-                        if (
-                            abs(dx) > touchSlop ||
-                            abs(dy) > touchSlop
-                        ) {
-                            return true
-                        }
+                        val horizontal = abs(dx) > abs(dy) * 1.2f
+                        val vertical = abs(dy) > abs(dx) * 1.2f
+
+                        val shouldIntercept =
+                            (horizontal &&
+                                abs(dx) > touchSlop &&
+                                (if (dx < 0) "left" else "right")
+                                    in allowedDirections) ||
+                            (vertical &&
+                                abs(dy) > touchSlop &&
+                                (if (dy < 0) "up" else "down")
+                                    in allowedDirections)
+
+                        if (shouldIntercept) return true
                     }
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    tracking = false
                 }
             }
 
@@ -560,22 +640,28 @@ class MainActivity : Activity() {
                         val dx = event.x - startX
                         val dy = event.y - startY
 
-                        if (
-                            abs(dy) > dp(35) &&
+                        val direction = if (
                             abs(dy) > abs(dx) * 1.2f
                         ) {
-                            if (dy < 0) {
-                                onSwipe("up")
-                            }
+                            if (dy < 0) "up" else "down"
                         } else if (
-                            abs(dx) > dp(35) &&
                             abs(dx) > abs(dy) * 1.2f
                         ) {
-                            if (dx < 0) {
-                                onSwipe("left")
-                            } else {
-                                onSwipe("right")
-                            }
+                            if (dx < 0) "left" else "right"
+                        } else {
+                            ""
+                        }
+
+                        val distance = maxOf(
+                            abs(dx),
+                            abs(dy)
+                        )
+
+                        if (
+                            distance > dp(35) &&
+                            direction in allowedDirections
+                        ) {
+                            onSwipe(direction)
                         }
                     }
 
