@@ -29,7 +29,7 @@ class MainActivity : Activity() {
         }
 
         val header = TextView(this).apply {
-            text = "DRAWER"
+            text = "NEXIS"
             textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(textColor)
@@ -89,22 +89,26 @@ class MainActivity : Activity() {
                     setPadding(dp(3), dp(12), dp(3), dp(12))
                     isClickable = true
                     isFocusable = true
-                    setOnClickListener {
-                        val intent = Intent(
-                            Intent.ACTION_MAIN
-                        ).apply {
-                            component = android.content.ComponentName(
-                                info.activityInfo.packageName,
-                                info.activityInfo.name
-                            )
-                        }
 
-                        try {
-                            startActivity(intent)
-                        } catch (_: Exception) {
+                    setOnClickListener {
+                        val intent = packageManager.getLaunchIntentForPackage(
+                            info.activityInfo.packageName
+                        )
+
+                        if (intent != null) {
+                            try {
+                                startActivity(intent)
+                            } catch (_: Exception) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Unable to open application",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } else {
                             Toast.makeText(
                                 this@MainActivity,
-                                "Unable to open application",
+                                "Unable to find launch activity",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -116,9 +120,10 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 }
 
-                item.addView(icon, LinearLayout.LayoutParams(
-                    dp(48), dp(48)
-                ))
+                item.addView(
+                    icon,
+                    LinearLayout.LayoutParams(dp(48), dp(48))
+                )
 
                 val name = TextView(this).apply {
                     text = info.loadLabel(packageManager).toString()
@@ -178,16 +183,23 @@ class MainActivity : Activity() {
 
         root.addView(header)
         root.addView(subtitle)
-        root.addView(search, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(48)
-        ))
 
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            0,
-            1f
-        ))
+        root.addView(
+            search,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48)
+            )
+        )
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
 
         setContentView(root)
     }
