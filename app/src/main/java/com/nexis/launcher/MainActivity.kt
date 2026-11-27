@@ -29,7 +29,7 @@ class MainActivity : Activity() {
         }
 
         val header = TextView(this).apply {
-            text = "NEXIS"
+            text = "NEXIS DRAWER TEST"
             textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(textColor)
