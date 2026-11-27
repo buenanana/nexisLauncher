@@ -94,7 +94,7 @@ class MainActivity : Activity() {
     private fun buildHome() {
         home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bgColor)
+            setBackgroundColor(Color.TRANSPARENT)
             setPadding(dp(22), dp(35), dp(22), dp(18))
         }
 
@@ -275,7 +275,7 @@ class MainActivity : Activity() {
                 val dx = event.x - downX
                 val dy = event.y - downY
 
-                if (abs(dx) > dp(55) && abs(dx) > abs(dy)) {
+                if (abs(dx) > dp(35) && abs(dx) > abs(dy) * 1.2f) {
                     currentPage = if (dx < 0) {
                         (currentPage + 1).coerceAtMost(totalPages - 1)
                     } else {
@@ -286,7 +286,7 @@ class MainActivity : Activity() {
                     return true
                 }
 
-                if (dy < -dp(55) && abs(dy) > abs(dx)) {
+                if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
                     showDrawer()
                     return true
                 }
@@ -301,7 +301,7 @@ class MainActivity : Activity() {
     private fun buildDrawer() {
         drawer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bgColor)
+            setBackgroundColor(Color.Transparent)
             setPadding(dp(18), dp(24), dp(18), dp(12))
         }
 
