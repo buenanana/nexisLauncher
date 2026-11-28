@@ -1565,23 +1565,19 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        addEditOption(options, "+", "Add app") {
+        addEditOption(options, R.drawable.ic_add_app, "Add app") {
             showAppPicker(null)
         }
 
-        addEditOption(options, "▣", "Widgets") {
+        addEditOption(options, R.drawable.ic_widgets, "Widgets") {
             showWidgetPicker()
         }
 
-        addEditOption(options, "▤", "Dock") {
-            showDockManager()
-        }
-
-        addEditOption(options, "▦", "Pages") {
+        addEditOption(options, R.drawable.ic_pages, "Pages") {
             showPageManager()
         }
 
-        addEditOption(options, "✓", "Done") {
+        addEditOption(options, R.drawable.ic_done, "Done") {
             closeEditPanel()
         }
 
@@ -1613,7 +1609,7 @@ class MainActivity : Activity() {
 
     private fun addEditOption(
         parent: LinearLayout,
-        symbol: String,
+        iconRes: Int,
         label: String,
         action: () -> Unit
     ) {
@@ -1630,11 +1626,12 @@ class MainActivity : Activity() {
             }
         }
 
-        val icon = TextView(this).apply {
-            text = symbol
-            textSize = 27f
-            gravity = Gravity.CENTER
-            setTextColor(textColor)
+        val icon = ImageView(this).apply {
+            setImageResource(iconRes)
+            imageTintList = android.content.res.ColorStateList.valueOf(textColor)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = label
+            setPadding(dp(10), dp(10), dp(10), dp(10))
         }
 
         item.addView(
@@ -1859,11 +1856,13 @@ class MainActivity : Activity() {
             }
             header.addView(title, LinearLayout.LayoutParams(0, dp(44), 1f))
 
-            fun headerAction(label: String, action: () -> Unit, emphasized: Boolean = false) {
+            fun headerAction(label: String, action: () -> Unit, emphasized: Boolean = false, iconRes: Int? = null) {
                 val button = TextView(this).apply {
                     text = label
                     textSize = 12f
                     NexisDesign.styleAction(this@MainActivity, this, emphasized)
+                    iconRes?.let { setCompoundDrawablesWithIntrinsicBounds(it, 0, 0, 0) }
+                    compoundDrawablePadding = dp(5)
                     setOnClickListener { action() }
                 }
                 header.addView(button, LinearLayout.LayoutParams(
@@ -1874,7 +1873,7 @@ class MainActivity : Activity() {
             headerAction(if (editing) "Done" else "Edit", {
                 editing = !editing
                 renderWorkspace()
-            }, editing)
+            }, editing, if (editing) R.drawable.ic_done else null)
             if (editing) {
                 headerAction("Rename", {
                     val input = EditText(this).apply {
@@ -1893,7 +1892,7 @@ class MainActivity : Activity() {
                         .setNegativeButton("Cancel", null)
                         .showNexis()
                 })
-                headerAction("＋ Add", {
+                headerAction("Add", {
                     val current = settings.getFolderApps(folderId).filter { it.isNotBlank() }
                     val available = apps.filterNot { current.contains(it.activityInfo.packageName) }
                     if (available.isEmpty()) {
@@ -1909,7 +1908,7 @@ class MainActivity : Activity() {
                             .setNegativeButton("Cancel", null)
                             .showNexis()
                     }
-                }, true)
+                }, true, R.drawable.ic_add)
             }
 
             workspace.addView(header)
@@ -2191,18 +2190,15 @@ class MainActivity : Activity() {
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                         ))
                         if (editing) {
-                            val remove = TextView(this).apply {
-                                text = "×"
-                                textSize = 16f
-                                typeface = Typeface.DEFAULT_BOLD
-                                gravity = Gravity.CENTER
-                                setTextColor(Color.WHITE)
+                            val remove = ImageView(this).apply {
+                                setImageResource(R.drawable.ic_remove_app)
+                                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                                 background = NexisDesign.interactiveSurface(
                                     this@MainActivity, NexisDesign.dangerColor, NexisDesign.radiusLarge
                                 )
-                                setOnClickListener {
-                                    removeFolderApp(packageName, false)
-                                }
+                                setPadding(dp(5), dp(5), dp(5), dp(5))
+                                contentDescription = "Remove app"
+                                setOnClickListener { removeFolderApp(packageName, false) }
                             }
                             cell.addView(remove, FrameLayout.LayoutParams(dp(25), dp(25), Gravity.TOP or Gravity.END))
                         }
@@ -2654,17 +2650,10 @@ class MainActivity : Activity() {
                     }
                 })
 
-                fun addResizeHandle(label: String, handleGravity: Int, edge: String) {
-                    val handle = TextView(this).apply {
-                        text = label
-                        textSize = 15f
-                        typeface = Typeface.DEFAULT_BOLD
-                        gravity = Gravity.CENTER
-                        setTextColor(Color.WHITE)
-                        background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.handleColor, NexisDesign.radiusMedium, Color.argb(90, 255, 255, 255))
+                fun addResizeHandle(handleGravity: Int, edge: String) {
+                    val handle = View(this).apply {
+                        background = rounded(NexisDesign.handleColor, NexisDesign.radiusMedium)
                         elevation = dp(7).toFloat()
-                        minWidth = dp(48)
-                        minHeight = dp(42)
                         contentDescription = "Resize widget $edge edge"
                     }
                     val handleParams = if (edge == "left" || edge == "right")
@@ -2724,10 +2713,10 @@ class MainActivity : Activity() {
                         }
                     })
                 }
-                addResizeHandle("↔", Gravity.CENTER_VERTICAL or Gravity.START, "left")
-                addResizeHandle("↔", Gravity.CENTER_VERTICAL or Gravity.END, "right")
-                addResizeHandle("↕", Gravity.TOP or Gravity.CENTER_HORIZONTAL, "top")
-                addResizeHandle("↕", Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, "bottom")
+                addResizeHandle(Gravity.CENTER_VERTICAL or Gravity.START, "left")
+                addResizeHandle(Gravity.CENTER_VERTICAL or Gravity.END, "right")
+                addResizeHandle(Gravity.TOP or Gravity.CENTER_HORIZONTAL, "top")
+                addResizeHandle(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, "bottom")
             }
 
             val params = GridLayout.LayoutParams(
