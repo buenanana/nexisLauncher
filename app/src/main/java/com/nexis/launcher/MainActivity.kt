@@ -311,7 +311,14 @@ class MainActivity : Activity() {
         drawer.animate().cancel()
         drawer.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         drawerOpen = open
-        if (open) drawer.visibility = View.VISIBLE
+        if (open) {
+            drawer.visibility = View.VISIBLE
+            // Populate on every opening route, including swipe gestures that bypass
+            // showDrawer(). If discovery is still running, its completion callback
+            // will render the apps once the catalog is ready.
+            showApps(if (::search.isInitialized) search.text.toString() else "")
+            drawerAppsBuilt = appPresentationReady
+        }
         NexisMotion.enter(drawer)
             .translationY(if (open) 0f else height)
             .alpha(if (open) 1f else 0f)
@@ -676,6 +683,14 @@ class MainActivity : Activity() {
         val dockHeight = dockRows * dockCellHeight + 20
         val dock = FrameLayout(this).apply {
             setPadding(dp(8), dp(10), dp(8), dp(10))
+            // Clip every dock background style, including the layered wallpaper blur,
+            // to the same rounded outline.
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
+                }
+            }
+            clipToOutline = true
         }
         dockView = dock
         applyDockBackground(dock, dockIconSize)
