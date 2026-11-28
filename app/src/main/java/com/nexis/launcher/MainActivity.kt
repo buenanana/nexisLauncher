@@ -1179,7 +1179,7 @@ class MainActivity : Activity() {
                     }
                 }
                 .setNegativeButton("Done", null)
-                .show()
+.showNexis()
             return
         }
 
@@ -1315,7 +1315,7 @@ class MainActivity : Activity() {
                 recreate()
             }
             .setNegativeButton("Cancel", null)
-            .show()
+.showNexis()
     }
 
     private fun showWidgetPicker() {
@@ -1779,7 +1779,7 @@ class MainActivity : Activity() {
                 }
             }
             .setNegativeButton("Cancel", null)
-            .show()
+.showNexis()
     }
 
     private fun showPageManager() {
@@ -1822,7 +1822,7 @@ class MainActivity : Activity() {
                 }
             }
             .setNeutralButton("Done", null)
-            .show()
+.showNexis()
     }
 
     // APP DRAWER
