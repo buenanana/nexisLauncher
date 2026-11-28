@@ -76,6 +76,14 @@ class MainActivity : Activity() {
 
     private var currentPage = 0
     private var blurredWallpaper: Bitmap? = null
+    private lateinit var wallpaperManager: WallpaperManager
+    private var loadedWallpaperId = -1
+    private var wallpaperRequestGeneration = 0
+    private val wallpaperColorsListener = WallpaperManager.OnColorsChangedListener { _, which ->
+        if ((which and WallpaperManager.FLAG_SYSTEM) != 0) {
+            loadWallpaperBlurAsync(force = true)
+        }
+    }
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
@@ -183,13 +191,34 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun loadWallpaperBlurAsync() {
+    private fun loadWallpaperBlurAsync(force: Boolean = false) {
+        val currentWallpaperId = try {
+            wallpaperManager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+        } catch (_: Exception) {
+            -1
+        }
+        if (!force && loadedWallpaperId >= 0 && currentWallpaperId == loadedWallpaperId) {
+            return
+        }
+
+        val requestGeneration = ++wallpaperRequestGeneration
         backgroundExecutor.execute {
             val result = createBlurredWallpaper()
             mainHandler.post {
-                if (isFinishing || isDestroyed || result == null) return@post
+                if (requestGeneration != wallpaperRequestGeneration ||
+                    isFinishing || isDestroyed || result == null
+                ) {
+                    result?.recycle()
+                    return@post
+                }
+
+                val previous = blurredWallpaper
                 blurredWallpaper = result
+                loadedWallpaperId = currentWallpaperId
                 updateBlurredSurfaces()
+                if (previous != null && previous !== result && !previous.isRecycled) {
+                    previous.recycle()
+                }
             }
         }
     }
@@ -385,6 +414,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         settings = LauncherSettings(this)
+        wallpaperManager = WallpaperManager.getInstance(this)
         iconPackManager = IconPackManager(this).apply { load(settings.getSelectedIconPack()) }
         NexisMotion.configure(this)
         NexisDesign.configure(this)
@@ -594,6 +624,11 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         try {
+            wallpaperManager.addOnColorsChangedListener(wallpaperColorsListener, mainHandler)
+        } catch (error: Exception) {
+            android.util.Log.w("NexisWallpaper", "Unable to observe wallpaper changes", error)
+        }
+        try {
             appWidgetHost.startListening()
             widgetHostListening = true
         } catch (_: Exception) {
@@ -602,6 +637,9 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        try {
+            wallpaperManager.removeOnColorsChangedListener(wallpaperColorsListener)
+        } catch (_: Exception) {}
         if (widgetHostListening) {
             try { appWidgetHost.stopListening() } catch (_: Exception) {}
             widgetHostListening = false
@@ -622,6 +660,15 @@ class MainActivity : Activity() {
         if (refreshOnResume) {
             refreshOnResume = false
             recreate()
+        }
+
+        if (android.os.Build.VERSION.SDK_INT < 33 &&
+            checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            // Wallpaper IDs catch changes made in Settings or the wallpaper picker,
+            // including cases where the color listener does not fire.
+            loadWallpaperBlurAsync()
         }
     }
 
