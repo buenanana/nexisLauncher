@@ -1572,6 +1572,9 @@ class MainActivity : Activity() {
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            // Let the base View handle long-press detection for the edit-mode listener.
+            super.onTouchEvent(event)
+
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.x
