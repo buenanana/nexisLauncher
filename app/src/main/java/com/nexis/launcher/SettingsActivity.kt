@@ -568,6 +568,15 @@ class SettingsActivity : Activity() {
     }
 
 
+    private fun AlertDialog.Builder.showNexis(): AlertDialog {
+        val dialog = create()
+        dialog.setOnShowListener {
+            NexisDesign.styleDialog(this@SettingsActivity, dialog)
+        }
+        dialog.show()
+        return dialog
+    }
+
     private fun currentThemeSnapshot(): org.json.JSONObject {
         val colors = org.json.JSONObject()
         mapOf(
