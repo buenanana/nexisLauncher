@@ -81,6 +81,11 @@ object NexisMotion {
         return view.animate().setInterpolator(interpolator(false))
     }
 
+    fun enter(view: View): ViewPropertyAnimator {
+        view.animate().cancel()
+        return view.animate().setInterpolator(interpolator(true))
+    }
+
     fun animate(view: View, component: Component): ViewPropertyAnimator {
         view.animate().cancel()
         return view.animate().setInterpolator(interpolator(false, component))
