@@ -1024,11 +1024,12 @@ class MainActivity : Activity() {
                                 ))
                                 NexisMotion.enter(preview).scaleX(1f).scaleY(1f).alpha(1f)
                                     .setDuration(NexisMotion.durationQuick).start()
-                                pageContainer.getChildAt(0)?.let { grid ->
-                                    (grid as? ViewGroup)?.getChildAt(sourceIndex)?.getChildAt(0)?.let { sourceView ->
-                                        NexisMotion.animate(sourceView).scaleX(0.88f).scaleY(0.88f).alpha(0.45f)
-                                            .setDuration(NexisMotion.durationQuick).start()
-                                    }
+                                val sourceGrid = pageContainer.getChildAt(0) as? ViewGroup
+                                val sourceCell = sourceGrid?.getChildAt(sourceIndex) as? ViewGroup
+                                val sourceView = sourceCell?.getChildAt(0)
+                                if (sourceView != null) {
+                                    NexisMotion.animate(sourceView).scaleX(0.88f).scaleY(0.88f).alpha(0.45f)
+                                        .setDuration(NexisMotion.durationQuick).start()
                                 }
                                 cell.getChildAt(0)?.let { targetView ->
                                     NexisMotion.animate(targetView).scaleX(0.88f).scaleY(0.88f).alpha(0.35f)
