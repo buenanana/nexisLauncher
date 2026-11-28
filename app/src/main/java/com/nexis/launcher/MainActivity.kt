@@ -1,6 +1,8 @@
 package com.nexis.launcher
 
 import android.app.Activity
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.os.Bundle
 import android.content.Context
@@ -54,6 +56,7 @@ class MainActivity : Activity() {
     private lateinit var pageContainer: HomeSwipeLayout
     private lateinit var pageIndicator: TextView
     private val dockRemoveButtons = mutableListOf<View>()
+    private val wiggleAnimators = mutableListOf<ObjectAnimator>()
     private lateinit var appGrid: GridLayout
     private lateinit var search: EditText
     private lateinit var emptyMessage: TextView
@@ -78,6 +81,7 @@ class MainActivity : Activity() {
     private var editPanelOpen = false
     private var navigatingPage = false
     private var refreshOnResume = false
+    private var drawerGestureActive = false
 
     private val animationDuration = NexisMotion.durationMedium
 
@@ -99,6 +103,61 @@ class MainActivity : Activity() {
 
     private fun rounded(color: Int, radius: Int): GradientDrawable =
         NexisDesign.rounded(this, color, radius)
+
+    private fun startEditWiggle(view: View, index: Int) {
+        if (!editPanelOpen) return
+        view.pivotX = view.width / 2f
+        view.pivotY = view.height / 2f
+        val animator = ObjectAnimator.ofFloat(view, View.ROTATION, -1.7f, 1.7f).apply {
+            duration = 115L
+            startDelay = (index % 5) * 17L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = android.view.animation.LinearInterpolator()
+        }
+        wiggleAnimators.add(animator)
+        view.post { if (editPanelOpen && view.isAttachedToWindow) animator.start() }
+    }
+
+    private fun stopEditWiggle() {
+        wiggleAnimators.forEach { it.cancel() }
+        wiggleAnimators.clear()
+    }
+
+    private fun prepareDrawerForDrag() {
+        if (drawerOpen || editPanelOpen) return
+        if (search.text.isNotEmpty()) search.setText("")
+        drawer.animate().cancel()
+        drawer.visibility = View.VISIBLE
+        drawer.translationY = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+        drawer.alpha = 0.82f
+    }
+
+    private fun updateDrawerDrag(distance: Float) {
+        val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+        val offset = (height - distance).coerceIn(0f, height)
+        drawer.translationY = offset
+        drawer.alpha = 1f - (offset / height) * 0.18f
+    }
+
+    private fun settleDrawer(open: Boolean) {
+        val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+        drawer.animate().cancel()
+        drawerOpen = open
+        if (open) drawer.visibility = View.VISIBLE
+        NexisMotion.enter(drawer)
+            .translationY(if (open) 0f else height)
+            .alpha(if (open) 1f else 0f)
+            .setDuration(if (open) NexisMotion.durationMedium else NexisMotion.durationShort)
+            .withEndAction {
+                if (!open) {
+                    drawer.visibility = View.GONE
+                    drawer.translationY = 0f
+                    drawer.alpha = 1f
+                }
+            }
+            .start()
+    }
 
     private fun AlertDialog.Builder.showNexis(): AlertDialog {
         val dialog = create()
@@ -696,6 +755,7 @@ class MainActivity : Activity() {
     }
 
     private fun updatePage() {
+        stopEditWiggle()
         pageContainer.removeAllViews()
 
         val columns = settings.getHomeGridColumns()
@@ -785,6 +845,7 @@ class MainActivity : Activity() {
                         ellipsize = TextUtils.TruncateAt.END
                     }
                     folderItem.addView(folderLabel)
+                    if (editPanelOpen) startEditWiggle(folderItem, index)
                     cell.addView(folderItem, FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -835,6 +896,7 @@ class MainActivity : Activity() {
                         }
                     }
 
+                    if (editPanelOpen) startEditWiggle(item, index)
                     item.addView(
                         createAppIcon(info),
                         LinearLayout.LayoutParams(dp(56), dp(56))
@@ -907,18 +969,76 @@ class MainActivity : Activity() {
                 }
             }
 
+            var folderPreview: View? = null
+            fun clearFolderPreview() {
+                folderPreview?.let { cell.removeView(it) }
+                folderPreview = null
+                cell.getChildAt(0)?.let {
+                    it.animate().cancel()
+                    it.scaleX = 1f
+                    it.scaleY = 1f
+                    it.alpha = 1f
+                }
+            }
             cell.setOnDragListener { _, event ->
                 when (event.action) {
                     android.view.DragEvent.ACTION_DRAG_STARTED -> true
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
                         cell.background = gridCellBackground(true)
+                        val dragged = event.clipDescription?.label?.toString().orEmpty()
+                        val sourceIndex = slots.indexOf(dragged)
+                        val destination = slots[index]
+                        if (sourceIndex >= 0 && sourceIndex != index &&
+                            destination.isNotBlank() && !destination.startsWith("folder:") &&
+                            !dragged.startsWith("folder:")
+                        ) {
+                            val firstInfo = apps.firstOrNull { it.activityInfo.packageName == dragged }
+                            val secondInfo = apps.firstOrNull { it.activityInfo.packageName == destination }
+                            if (firstInfo != null && secondInfo != null) {
+                                val preview = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.HORIZONTAL
+                                    gravity = Gravity.CENTER
+                                    setPadding(dp(7), dp(7), dp(7), dp(7))
+                                    background = NexisDesign.interactiveSurface(
+                                        this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusMedium
+                                    )
+                                    elevation = dp(8).toFloat()
+                                    addView(createAppIcon(firstInfo), LinearLayout.LayoutParams(dp(27), dp(27)))
+                                    addView(createAppIcon(secondInfo), LinearLayout.LayoutParams(dp(27), dp(27))
+                                        .apply { marginStart = dp(4) })
+                                    scaleX = 0.82f
+                                    scaleY = 0.82f
+                                    alpha = 0f
+                                }
+                                folderPreview = preview
+                                cell.addView(preview, FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                    Gravity.CENTER
+                                ))
+                                NexisMotion.enter(preview).scaleX(1f).scaleY(1f).alpha(1f)
+                                    .setDuration(NexisMotion.durationQuick).start()
+                                pageContainer.getChildAt(0)?.let { grid ->
+                                    (grid as? ViewGroup)?.getChildAt(sourceIndex)?.getChildAt(0)?.let { sourceView ->
+                                        NexisMotion.animate(sourceView).scaleX(0.88f).scaleY(0.88f).alpha(0.45f)
+                                            .setDuration(NexisMotion.durationQuick).start()
+                                    }
+                                }
+                                cell.getChildAt(0)?.let { targetView ->
+                                    NexisMotion.animate(targetView).scaleX(0.88f).scaleY(0.88f).alpha(0.35f)
+                                        .setDuration(NexisMotion.durationQuick).start()
+                                }
+                            }
+                        }
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_EXITED -> {
                         cell.background = gridCellBackground()
+                        clearFolderPreview()
                         true
                     }
                     android.view.DragEvent.ACTION_DROP -> {
+                        clearFolderPreview()
                         val draggedPackage = event.clipData
                             .getItemAt(0).text?.toString().orEmpty()
                         val source = slots.indexOf(draggedPackage)
@@ -959,6 +1079,7 @@ class MainActivity : Activity() {
                     }
                     android.view.DragEvent.ACTION_DRAG_ENDED -> {
                         cell.background = gridCellBackground()
+                        clearFolderPreview()
                         true
                     }
                     else -> true
@@ -1195,11 +1316,12 @@ class MainActivity : Activity() {
         updateDockEditControls()
         editOverlay.visibility = View.VISIBLE
         editOverlay.alpha = 0f
+        editOverlay.translationY = dp(18).toFloat()
 
-        editOverlay.animate()
+        NexisMotion.enter(editOverlay)
             .alpha(1f)
-            .setDuration(160)
-            .setInterpolator(DecelerateInterpolator())
+            .translationY(0f)
+            .setDuration(NexisMotion.durationMedium)
             .start()
     }
 
@@ -1210,12 +1332,14 @@ class MainActivity : Activity() {
         updatePage()
         updateDockEditControls()
 
-        editOverlay.animate()
+        NexisMotion.animate(editOverlay)
             .alpha(0f)
-            .setDuration(130)
+            .translationY(dp(14).toFloat())
+            .setDuration(NexisMotion.durationQuick)
             .withEndAction {
                 editOverlay.visibility = View.GONE
                 editOverlay.alpha = 1f
+                editOverlay.translationY = 0f
             }
             .start()
     }
@@ -2436,20 +2560,30 @@ class MainActivity : Activity() {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     handleStartY = event.rawY
+                    drawerGestureActive = true
                     true
                 }
-
-                MotionEvent.ACTION_UP -> {
-                    val distance = event.rawY - handleStartY
-
-                    if (distance > dp(18)) {
-                        closeDrawer()
+                MotionEvent.ACTION_MOVE -> {
+                    if (drawerGestureActive) {
+                        val distance = (event.rawY - handleStartY).coerceAtLeast(0f)
+                        updateDrawerDrag(distance)
                     }
-
                     true
                 }
-
-                MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_UP -> {
+                    if (drawerGestureActive) {
+                        val distance = (event.rawY - handleStartY).coerceAtLeast(0f)
+                        val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                        settleDrawer(distance > height * 0.28f)
+                    }
+                    drawerGestureActive = false
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (drawerGestureActive) settleDrawer(true)
+                    drawerGestureActive = false
+                    true
+                }
                 else -> true
             }
         }
@@ -2749,56 +2883,13 @@ class MainActivity : Activity() {
 
     private fun showDrawer() {
         if (drawerOpen || editPanelOpen) return
-
-        drawerOpen = true
-
-        if (search.text.isNotEmpty()) {
-            search.setText("")
-        }
-
-        drawer.animate().cancel()
-
-        drawer.visibility = View.VISIBLE
-        drawer.alpha = 0f
-
-        val distance = if (root.height > 0) {
-            root.height.toFloat()
-        } else {
-            resources.displayMetrics.heightPixels.toFloat()
-        }
-
-        drawer.translationY = distance
-
-        NexisMotion.animate(drawer)
-            .translationY(0f)
-            .alpha(1f)
-            .setDuration(animationDuration)
-            .start()
+        prepareDrawerForDrag()
+        settleDrawer(true)
     }
 
     private fun closeDrawer() {
         if (!drawerOpen) return
-
-        drawerOpen = false
-
-        drawer.animate().cancel()
-
-        val distance = if (root.height > 0) {
-            root.height.toFloat()
-        } else {
-            resources.displayMetrics.heightPixels.toFloat()
-        }
-
-        NexisMotion.animate(drawer)
-            .translationY(distance)
-            .alpha(0f)
-            .setDuration(animationDuration)
-            .withEndAction {
-                drawer.visibility = View.GONE
-                drawer.translationY = 0f
-                drawer.alpha = 1f
-            }
-            .start()
+        settleDrawer(false)
     }
 
     // BACK BUTTON
@@ -2822,6 +2913,7 @@ class MainActivity : Activity() {
         private var startX = 0f
         private var startY = 0f
         private var tracking = false
+        private var drawerTracking = false
 
         private val touchSlop =
             ViewConfiguration.get(context).scaledTouchSlop
@@ -2868,47 +2960,54 @@ class MainActivity : Activity() {
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            // Let the base View handle long-press detection for the edit-mode listener.
             super.onTouchEvent(event)
-
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.x
                     startY = event.y
                     tracking = true
+                    drawerTracking = false
                     return true
                 }
-
+                MotionEvent.ACTION_MOVE -> {
+                    if (tracking) {
+                        val dx = event.x - startX
+                        val dy = event.y - startY
+                        if (dy < -touchSlop && abs(dy) > abs(dx) * 1.2f) {
+                            if (!drawerTracking) {
+                                drawerTracking = true
+                                prepareDrawerForDrag()
+                            }
+                            updateDrawerDrag(-dy)
+                        }
+                    }
+                    return true
+                }
                 MotionEvent.ACTION_UP -> {
                     if (tracking) {
                         val dx = event.x - startX
                         val dy = event.y - startY
-
-                        if (
-                            abs(dx) > dp(35) &&
-                            abs(dx) > abs(dy) * 1.2f
-                        ) {
-                            onSwipe(
-                                if (dx < 0) "left" else "right"
-                            )
-                        } else if (
-                            dy < -dp(35) &&
-                            abs(dy) > abs(dx) * 1.2f
-                        ) {
+                        if (drawerTracking) {
+                            val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                            val progress = -dy / height
+                            settleDrawer(progress >= 0.42f)
+                        } else if (abs(dx) > dp(35) && abs(dx) > abs(dy) * 1.2f) {
+                            onSwipe(if (dx < 0) "left" else "right")
+                        } else if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
                             onSwipe("up")
                         }
                     }
-
                     tracking = false
+                    drawerTracking = false
                     return true
                 }
-
                 MotionEvent.ACTION_CANCEL -> {
+                    if (drawerTracking) settleDrawer(false)
                     tracking = false
+                    drawerTracking = false
                     return true
                 }
             }
-
             return true
         }
     }

@@ -22,6 +22,7 @@ class SettingsActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var categoryBar: LinearLayout
     private var selectedCategory = "Home"
+    private var categoryMotionDirection = 1f
 
     private val categories = listOf(
         "Home",
@@ -120,6 +121,7 @@ class SettingsActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
+                    categoryMotionDirection = if (categories.indexOf(category) >= categories.indexOf(selectedCategory)) 1f else -1f
                     selectedCategory = category
                     renderCategories()
                     showCategory(category)
@@ -135,7 +137,8 @@ class SettingsActivity : Activity() {
     private fun showCategory(category: String) {
         content.animate().cancel()
         content.alpha = 0f
-        content.translationY = dp(8).toFloat()
+        content.translationX = categoryMotionDirection * dp(18).toFloat()
+        content.translationY = dp(3).toFloat()
         content.removeAllViews()
         when (category) {
             "Home" -> {
@@ -257,8 +260,9 @@ class SettingsActivity : Activity() {
             }
         }
 
-        NexisMotion.animate(content)
+        NexisMotion.enter(content)
             .alpha(1f)
+            .translationX(0f)
             .translationY(0f)
             .setDuration(NexisMotion.durationShort)
             .start()
