@@ -1174,9 +1174,11 @@ class MainActivity : Activity() {
                     val preview = GridLayout(this).apply {
                         columnCount = if (previewStyle == 1) 3 else if (previewStyle == 2) 1 else 2
                         rowCount = if (previewStyle == 2) 1 else if (previewStyle == 1) 3 else 2
-                        background = rounded(
+                        background = IconShapeMask.shapeBackground(
                             Color.argb(previewOpacity * 150 / 100, Color.red(previewColor), Color.green(previewColor), Color.blue(previewColor)),
-                            previewRadius
+                            settings.getIconShape(),
+                            previewRadius,
+                            resources.displayMetrics.density
                         )
                         setPadding(dp(4), dp(4), dp(4), dp(4))
                     }
@@ -1761,7 +1763,12 @@ class MainActivity : Activity() {
         val folderPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(12))
-            background = rounded(folderSurfaceColor, folderRadius)
+            background = IconShapeMask.shapeBackground(
+                folderSurfaceColor,
+                settings.getIconShape(),
+                folderRadius,
+                resources.displayMetrics.density
+            )
         }
         val workspace = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

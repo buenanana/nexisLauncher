@@ -34,6 +34,45 @@ object IconShapeMask {
         image.outlineProvider = ViewOutlineProvider.BACKGROUND
     }
 
+    /**
+     * Creates a solid folder surface using the exact mask selected for app icons.
+     * System icons use the folder's own radius, without the global UI radius scale.
+     */
+    fun shapeBackground(color: Int, shape: Int, systemRadiusDp: Int = 16, density: Float = 1f): Drawable {
+        return ShapeBackgroundDrawable(color, shape.coerceIn(0, labels.lastIndex), systemRadiusDp * density)
+    }
+
+    private class ShapeBackgroundDrawable(
+        private val color: Int,
+        private val shape: Int,
+        private val systemRadiusPx: Float
+    ) : Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        override fun draw(canvas: Canvas) {
+            val bounds = bounds
+            if (bounds.isEmpty) return
+            paint.color = color
+            val save = canvas.save()
+            if (shape == 0) {
+                canvas.drawRoundRect(
+                    bounds.left.toFloat(), bounds.top.toFloat(),
+                    bounds.right.toFloat(), bounds.bottom.toFloat(),
+                    systemRadiusPx, systemRadiusPx, paint
+                )
+            } else {
+                canvas.clipPath(makePath(bounds, shape))
+                canvas.drawRect(bounds, paint)
+            }
+            canvas.restoreToCount(save)
+        }
+
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+        override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
     fun previewDrawable(shape: Int): Drawable {
         val color = when (shape) {
             1 -> 0xFF4E8BD8.toInt()
