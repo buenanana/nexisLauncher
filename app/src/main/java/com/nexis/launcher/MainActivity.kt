@@ -3142,7 +3142,7 @@ class MainActivity : Activity() {
                                 "Uninstall" -> {
                                     try {
                                         startActivity(Intent(
-                                            Intent.ACTION_DELETE,
+                                            Intent.ACTION_UNINSTALL_PACKAGE,
                                             android.net.Uri.parse("package:$appPackage")
                                         ))
                                     } catch (_: Exception) {
