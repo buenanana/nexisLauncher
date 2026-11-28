@@ -1065,7 +1065,7 @@ class MainActivity : Activity() {
                     )
 
                     val label = TextView(this).apply {
-                        text = info.loadLabel(packageManager).toString()
+                        text = appLabel(info)
                         textSize = 10f
                         setTextColor(textColor)
                         gravity = Gravity.CENTER
@@ -1704,7 +1704,7 @@ class MainActivity : Activity() {
                     } else {
                         AlertDialog.Builder(this)
                             .setTitle("Add app to folder")
-                            .setItems(available.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, selected ->
+                            .setItems(available.map { appLabel(it) }.toTypedArray()) { _, selected ->
                                 settings.addToFolder(folderId, available[selected].activityInfo.packageName)
                                 renderWorkspace()
                                 updatePage()
@@ -2095,7 +2095,7 @@ class MainActivity : Activity() {
     private fun showDockManager() {
         val installed = apps
         val current = (if (settings.hasCustomDock()) settings.getDockPackages() else findDockApps().map { it.activityInfo.packageName }).toMutableList()
-        val labels = installed.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        val labels = installed.map { appLabel(it) }.toTypedArray()
         val checked = BooleanArray(installed.size) { current.contains(installed[it].activityInfo.packageName) }
         AlertDialog.Builder(this)
             .setTitle("Choose dock apps (up to ${settings.getDockIconCount()})")
@@ -2120,7 +2120,7 @@ class MainActivity : Activity() {
     private fun showDockOrderDialog(packages: MutableList<String>) {
         val valid = packages.filter { packageName -> apps.any { it.activityInfo.packageName == packageName } }.toMutableList()
         val labels = valid.map { packageName ->
-            apps.first { it.activityInfo.packageName == packageName }.loadLabel(packageManager).toString()
+            appLabel(apps.first { it.activityInfo.packageName == packageName })
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Dock order")
