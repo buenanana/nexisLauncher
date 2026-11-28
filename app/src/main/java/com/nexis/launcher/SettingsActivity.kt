@@ -156,6 +156,16 @@ class SettingsActivity : Activity() {
                 addSlider(content, "Dock icon scale", 60, 110, settings.getDockIconScale(), 5) {
                     settings.setDockIconScale(it)
                 }
+                addSlider(content, "Dock icon count", 2, 12, settings.getDockIconCount()) {
+                    settings.setDockIconCount(it)
+                }
+                addSlider(content, "Dock columns", 2, 6, settings.getDockColumns()) {
+                    settings.setDockColumns(it)
+                }
+                content.addView(NexisDesign.text(this,
+                    "The dock arranges selected apps into a grid. Rows adjust automatically to fit the icon count.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "App drawer" -> {
                 addPageHeading("App drawer", "Adjust how applications are displayed")

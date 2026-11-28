@@ -381,9 +381,11 @@ class MainActivity : Activity() {
             settings.getIconSize() * settings.getDockIconScale() / 100f
         ).toInt().coerceIn(28, 76)
 
-        val dock = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        val dockColumns = settings.getDockColumns().coerceAtMost(settings.getDockIconCount())
+        val dockRows = (settings.getDockIconCount() + dockColumns - 1) / dockColumns
+        val dockCellHeight = dockIconSize + if (settings.getDockLabelsVisible()) 30 else 12
+        val dockHeight = dockRows * dockCellHeight + 20
+        val dock = FrameLayout(this).apply {
             setPadding(dp(8), dp(10), dp(8), dp(10))
 
             when (NexisDesign.dockStyle) {
@@ -429,7 +431,13 @@ class MainActivity : Activity() {
             }
         }
 
-        findDockApps().forEach { info ->
+        val dockGrid = GridLayout(this).apply {
+            columnCount = dockColumns
+            rowCount = dockRows
+            useDefaultMargins = false
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+        }
+        findDockApps().take(settings.getDockIconCount()).forEachIndexed { index, info ->
 
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -465,15 +473,20 @@ class MainActivity : Activity() {
 
             item.addView(label)
 
-            dock.addView(
-                item,
-                LinearLayout.LayoutParams(
-                    0,
-                    dp(dockIconSize + 30),
-                    1f
-                )
-            )
+            val cell = GridLayout.LayoutParams(
+                GridLayout.spec(index / dockColumns),
+                GridLayout.spec(index % dockColumns, 1f)
+            ).apply {
+                width = 0
+                height = dp(dockCellHeight)
+                setMargins(dp(2), dp(1), dp(2), dp(1))
+            }
+            dockGrid.addView(item, cell)
         }
+        dock.addView(dockGrid, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
 
         home.addView(clockArea)
 
@@ -492,7 +505,7 @@ class MainActivity : Activity() {
             dock,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(dockIconSize + 50)
+                dp(dockHeight)
             )
         )
     }
@@ -1691,13 +1704,13 @@ class MainActivity : Activity() {
         val labels = installed.map { it.loadLabel(packageManager).toString() }.toTypedArray()
         val checked = BooleanArray(installed.size) { current.contains(installed[it].activityInfo.packageName) }
         AlertDialog.Builder(this)
-            .setTitle("Choose dock apps (up to 6)")
+            .setTitle("Choose dock apps (up to ${settings.getDockIconCount()})")
             .setMultiChoiceItems(labels, checked) { dialog, which, isChecked ->
                 val packageName = installed[which].activityInfo.packageName
                 if (isChecked) {
-                    if (current.size >= 6) {
+                    if (current.size >= settings.getDockIconCount()) {
                         (dialog as AlertDialog).listView.setItemChecked(which, false)
-                        Toast.makeText(this, "The dock supports up to 6 apps", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "The dock supports up to ${settings.getDockIconCount()} apps", Toast.LENGTH_SHORT).show()
                     } else if (!current.contains(packageName)) current.add(packageName)
                 } else current.remove(packageName)
             }
@@ -2287,6 +2300,14 @@ class MainActivity : Activity() {
 
         val handleArea = FrameLayout(this).apply {
             isClickable = true
+            setOnApplyWindowInsetsListener { view, insets ->
+                val topInset = insets.systemWindowInsetTop
+                view.setPadding(0, topInset, 0, 0)
+                val params = view.layoutParams
+                params.height = dp(34) + topInset
+                view.layoutParams = params
+                insets
+            }
         }
 
         val handle = View(this).apply {

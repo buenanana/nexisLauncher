@@ -226,7 +226,17 @@ class LauncherSettings(context: Context) {
     }
 
     fun setDockPackages(packages: List<String>) {
-        preferences.edit().putString("dock_packages", org.json.JSONArray(packages.distinct().take(6)).toString()).apply()
+        preferences.edit().putString("dock_packages", org.json.JSONArray(packages.distinct().take(getDockIconCount())).toString()).apply()
+    }
+    fun getDockIconCount(): Int = preferences.getInt("dock_icon_count", 6).coerceIn(2, 12)
+    fun setDockIconCount(count: Int) {
+        preferences.edit().putInt("dock_icon_count", count.coerceIn(2, 12)).apply()
+        val current = getDockPackages()
+        if (current.size > count) setDockPackages(current.take(count))
+    }
+    fun getDockColumns(): Int = preferences.getInt("dock_columns", 6).coerceIn(2, 6)
+    fun setDockColumns(columns: Int) {
+        preferences.edit().putInt("dock_columns", columns.coerceIn(2, 6)).apply()
     }
 
     // Android home-screen widgets
