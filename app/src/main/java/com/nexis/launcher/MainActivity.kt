@@ -79,7 +79,7 @@ class MainActivity : Activity() {
     private var navigatingPage = false
     private var refreshOnResume = false
 
-    private val animationDuration = 150L
+    private val animationDuration = NexisMotion.durationMedium
 
     private val apps: List<ResolveInfo> by lazy {
         packageManager.queryIntentActivities(
@@ -655,13 +655,10 @@ class MainActivity : Activity() {
             pageContainer.width.toFloat()
         }
 
-        pageContainer.animate().cancel()
-
-        pageContainer.animate()
+        NexisMotion.animate(pageContainer)
             .translationX(exitDistance)
             .alpha(0.25f)
-            .setDuration(110)
-            .setInterpolator(AccelerateDecelerateInterpolator())
+            .setDuration(NexisMotion.durationQuick)
             .withEndAction {
 
                 currentPage = nextPage
@@ -670,13 +667,10 @@ class MainActivity : Activity() {
 
                 pageContainer.translationX = -exitDistance
 
-                pageContainer.animate()
+                NexisMotion.animate(pageContainer)
                     .translationX(0f)
                     .alpha(1f)
-                    .setDuration(150)
-                    .setInterpolator(
-                        AccelerateDecelerateInterpolator()
-                    )
+                    .setDuration(NexisMotion.durationShort)
                     .withEndAction {
                         navigatingPage = false
                     }
@@ -2775,11 +2769,10 @@ class MainActivity : Activity() {
 
         drawer.translationY = distance
 
-        drawer.animate()
+        NexisMotion.animate(drawer)
             .translationY(0f)
             .alpha(1f)
             .setDuration(animationDuration)
-            .setInterpolator(DecelerateInterpolator())
             .start()
     }
 
@@ -2796,11 +2789,10 @@ class MainActivity : Activity() {
             resources.displayMetrics.heightPixels.toFloat()
         }
 
-        drawer.animate()
+        NexisMotion.animate(drawer)
             .translationY(distance)
             .alpha(0f)
             .setDuration(animationDuration)
-            .setInterpolator(DecelerateInterpolator())
             .withEndAction {
                 drawer.visibility = View.GONE
                 drawer.translationY = 0f

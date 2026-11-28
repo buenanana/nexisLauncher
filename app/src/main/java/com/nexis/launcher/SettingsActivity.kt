@@ -133,6 +133,9 @@ class SettingsActivity : Activity() {
     }
 
     private fun showCategory(category: String) {
+        content.animate().cancel()
+        content.alpha = 0f
+        content.translationY = dp(8).toFloat()
         content.removeAllViews()
         when (category) {
             "Home" -> {
@@ -253,6 +256,12 @@ class SettingsActivity : Activity() {
                 )
             }
         }
+
+        NexisMotion.animate(content)
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(NexisMotion.durationShort)
+            .start()
     }
 
     private fun addCustomColorRow(parent: LinearLayout, label: String, key: String, color: Int) {
