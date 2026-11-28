@@ -55,6 +55,8 @@ class MainActivity : Activity() {
     private var currentPage = 0
     private var blurredWallpaper: Bitmap? = null
 
+    private val wallpaperPermissionRequest = 4101
+
     private val totalPages: Int
         get() = settings.getPageCount()
 
@@ -105,7 +107,17 @@ class MainActivity : Activity() {
         currentPage = settings.getCurrentPage()
             .coerceIn(0, totalPages - 1)
 
-        blurredWallpaper = createBlurredWallpaper()
+        if (android.os.Build.VERSION.SDK_INT < 33 &&
+            checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            blurredWallpaper = createBlurredWallpaper()
+        } else if (android.os.Build.VERSION.SDK_INT < 33) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE),
+                wallpaperPermissionRequest
+            )
+        }
 
         window.addFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
@@ -208,6 +220,21 @@ class MainActivity : Activity() {
             output?.destroy()
             input?.destroy()
             renderScript?.destroy()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        if (requestCode == wallpaperPermissionRequest &&
+            grantResults.isNotEmpty() &&
+            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            recreate()
         }
     }
 
