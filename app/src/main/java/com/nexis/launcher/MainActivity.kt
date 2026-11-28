@@ -372,11 +372,10 @@ class MainActivity : Activity() {
 
     private fun createAppIcon(info: ResolveInfo): ImageView {
         return ImageView(this).apply {
-            setImageDrawable(appIcon(info))
+            setImageDrawable(IconShapeMask.mask(appIcon(info), settings.getIconShape()))
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
             setPadding(0, 0, 0, 0)
-            IconShapeMask.apply(this, settings.getIconShape())
         }
     }
 
@@ -3137,9 +3136,8 @@ class MainActivity : Activity() {
             val iconSize = dp(settings.getIconSize())
 
             val icon = ImageView(this).apply {
-                setImageDrawable(appIcon(info))
+                setImageDrawable(IconShapeMask.mask(appIcon(info), settings.getIconShape()))
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                IconShapeMask.apply(this, settings.getIconShape())
             }
 
             item.addView(

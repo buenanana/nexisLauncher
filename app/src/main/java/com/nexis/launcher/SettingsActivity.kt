@@ -501,11 +501,6 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val iconDrawable = try {
-            packageManager.getApplicationIcon(packageName)
-        } catch (_: Exception) {
-            getDrawable(android.R.drawable.sym_def_app_icon)
-        }
         IconShapeMask.labels.forEachIndexed { index, label ->
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -513,9 +508,8 @@ class SettingsActivity : Activity() {
                 setPadding(dp(8), dp(10), dp(8), dp(8))
             }
             val icon = ImageView(this).apply {
-                setImageDrawable(iconDrawable)
+                setImageDrawable(IconShapeMask.previewDrawable(index))
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                IconShapeMask.apply(this, index)
             }
             item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
             item.addView(NexisDesign.text(this, label, 10f, NexisDesign.mutedTextColor).apply {
