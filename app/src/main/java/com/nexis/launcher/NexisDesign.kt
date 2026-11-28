@@ -1,5 +1,6 @@
 package com.nexis.launcher
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -10,6 +11,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.EditText
 import android.app.AlertDialog
+import android.view.View
 
 /**
  * Shared visual foundations for Nexis.
@@ -60,6 +62,28 @@ object NexisDesign {
     )
 
     fun accentColorFor(index: Int): Int = accents[index.coerceIn(0, accents.lastIndex)]
+
+    fun configureSystemBars(activity: Activity) {
+        val window = activity.window
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        window.navigationBarDividerColor = Color.TRANSPARENT
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
+
+        var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+
+        val lightBackground = (Color.red(backgroundColor) * 299 +
+            Color.green(backgroundColor) * 587 +
+            Color.blue(backgroundColor) * 114) / 1000 >= 150
+        if (lightBackground) {
+            flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        window.decorView.systemUiVisibility = flags
+    }
 
     fun configure(context: Context) {
         val prefs = context.getSharedPreferences("nexis_launcher_settings", Context.MODE_PRIVATE)

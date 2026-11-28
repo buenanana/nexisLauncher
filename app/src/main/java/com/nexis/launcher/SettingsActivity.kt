@@ -38,8 +38,7 @@ class SettingsActivity : Activity() {
         settings = LauncherSettings(this)
         NexisDesign.configure(this)
 
-        window.statusBarColor = NexisDesign.backgroundColor
-        window.navigationBarColor = NexisDesign.backgroundColor
+        NexisDesign.configureSystemBars(this)
 
         buildSettings()
     }
@@ -49,6 +48,15 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(NexisDesign.backgroundColor)
             setPadding(dp(20), dp(18), dp(20), dp(16))
+        }
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            root.setPadding(
+                dp(20),
+                dp(18) + insets.systemWindowInsetTop,
+                dp(20),
+                dp(16) + insets.systemWindowInsetBottom
+            )
+            insets
         }
 
         root.addView(NexisDesign.text(
@@ -348,8 +356,7 @@ class SettingsActivity : Activity() {
                     settings.setCustomThemeColor(key, String.format("#%08X", parsed))
                     settings.setCustomThemeEnabled(true)
                     NexisDesign.configure(this)
-                    window.statusBarColor = NexisDesign.backgroundColor
-                    window.navigationBarColor = NexisDesign.backgroundColor
+                    NexisDesign.configureSystemBars(this)
                     dialog.dismiss()
                     buildSettings()
                 } catch (_: IllegalArgumentException) {
@@ -520,8 +527,7 @@ class SettingsActivity : Activity() {
                     shown.dismiss()
                     onSelected(which)
                     NexisDesign.configure(this)
-                    window.statusBarColor = NexisDesign.backgroundColor
-                    window.navigationBarColor = NexisDesign.backgroundColor
+                    NexisDesign.configureSystemBars(this)
                     buildSettings()
                 }
                 .setNegativeButton("Cancel", null)

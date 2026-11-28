@@ -146,6 +146,7 @@ class MainActivity : Activity() {
         window.setBackgroundDrawableResource(
             android.R.color.transparent
         )
+        NexisDesign.configureSystemBars(this)
 
         buildHome()
         buildDrawer()
@@ -173,6 +174,16 @@ class MainActivity : Activity() {
         drawer.visibility = View.GONE
 
         buildEditPanel()
+
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            home.setPadding(
+                dp(22),
+                dp(35) + insets.systemWindowInsetTop,
+                dp(22),
+                dp(18) + insets.systemWindowInsetBottom
+            )
+            insets
+        }
 
         setContentView(root)
         updatePage()
