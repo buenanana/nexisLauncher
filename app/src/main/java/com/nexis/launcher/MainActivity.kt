@@ -386,9 +386,14 @@ class MainActivity : Activity() {
                         val dockImage = Bitmap.createBitmap(
                             wallpaperBlur, 0, cropTop, wallpaperBlur.width, cropHeight
                         )
-                        background = BitmapDrawable(resources, dockImage).apply { gravity = Gravity.FILL }
-                        foreground = rounded(
-                            Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(), 43, 47, 56), 22
+                        val blurredLayer = BitmapDrawable(resources, dockImage).apply {
+                            gravity = Gravity.FILL
+                        }
+                        val glassTint = ColorDrawable(
+                            Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(), 43, 47, 56)
+                        )
+                        background = android.graphics.drawable.LayerDrawable(
+                            arrayOf(blurredLayer, glassTint)
                         )
                     } else {
                         background = rounded(
