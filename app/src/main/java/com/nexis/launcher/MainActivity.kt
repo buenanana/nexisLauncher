@@ -40,9 +40,9 @@ import kotlin.math.abs
 
 class MainActivity : Activity() {
 
-    private val panelColor = Color.rgb(43, 47, 56)
-    private val textColor = Color.WHITE
-    private val mutedColor = Color.LTGRAY
+    private val panelColor = NexisDesign.surfaceColor
+    private val textColor = NexisDesign.textColor
+    private val mutedColor = NexisDesign.mutedTextColor
 
     private lateinit var settings: LauncherSettings
 
@@ -95,12 +95,8 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private fun rounded(color: Int, radius: Int): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radius).toFloat()
-        }
-    }
+    private fun rounded(color: Int, radius: Int): GradientDrawable =
+        NexisDesign.rounded(this, color, radius)
 
     private fun createAppIcon(info: ResolveInfo): ImageView {
         return ImageView(this).apply {
