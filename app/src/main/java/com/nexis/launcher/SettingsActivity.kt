@@ -21,17 +21,18 @@ class SettingsActivity : Activity() {
     private lateinit var settings: LauncherSettings
     private lateinit var content: LinearLayout
     private lateinit var categoryBar: LinearLayout
-    private var selectedCategory = "Home"
+    private var selectedCategory = "Studios"
+    private var activePage = "Studios"
     private var categoryMotionDirection = 1f
 
+    private val studioPages = setOf(
+        "Home", "Dock", "App drawer", "Theme Studio", "Animation Studio"
+    )
+
     private val categories = listOf(
-        "Home",
-        "Dock",
-        "App drawer",
+        "Studios",
         "Hidden apps",
         "Icons",
-        "Theme Studio",
-        "Animation Studio",
         "Developer"
     )
 
@@ -129,7 +130,7 @@ class SettingsActivity : Activity() {
 
         setContentView(root)
         renderCategories()
-        showCategory(selectedCategory)
+        showCategory(activePage)
     }
 
     private fun renderCategories() {
@@ -152,6 +153,7 @@ class SettingsActivity : Activity() {
                 setOnClickListener {
                     categoryMotionDirection = if (categories.indexOf(category) >= categories.indexOf(selectedCategory)) 1f else -1f
                     selectedCategory = category
+                    activePage = category
                     renderCategories()
                     showCategory(category)
                 }
@@ -169,7 +171,38 @@ class SettingsActivity : Activity() {
         content.translationX = categoryMotionDirection * dp(18).toFloat()
         content.translationY = dp(3).toFloat()
         content.removeAllViews()
+        if (category in studioPages) {
+            addActionRow(content, "‹  All studios", "Return to the studio hub") {
+                activePage = "Studios"
+                showCategory("Studios")
+            }
+        }
         when (category) {
+            "Studios" -> {
+                addPageHeading("Studio hub", "All your nexis customization tools, together in one place")
+                addSection(content, "PERSONALIZATION")
+                addActionRow(content, "Home Screen Studio", "Customize your home screen layout and page behavior") {
+                    activePage = "Home"
+                    showCategory("Home")
+                }
+                addActionRow(content, "Dock Studio", "Arrange and customize your favorite app shortcuts") {
+                    activePage = "Dock"
+                    showCategory("Dock")
+                }
+                addActionRow(content, "App Drawer Studio", "Organize your apps, pages, labels, and search") {
+                    activePage = "App drawer"
+                    showCategory("App drawer")
+                }
+                addSection(content, "APPEARANCE & MOTION")
+                addActionRow(content, "Theme Studio", "Customize colors, surfaces, shapes, and saved themes") {
+                    activePage = "Theme Studio"
+                    showCategory("Theme Studio")
+                }
+                addActionRow(content, "Animation Studio", "Control transitions, motion styles, and component animations") {
+                    activePage = "Animation Studio"
+                    showCategory("Animation Studio")
+                }
+            }
             "Developer" -> {
                 addPageHeading("Developer options", "Tools for testing and presenting nexis")
                 addSection(content, "PRESENTATION")
@@ -188,7 +221,7 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "Home" -> {
-                addPageHeading("Home screen", "Clock, layout, and grid behavior")
+                addPageHeading("Home Screen Studio", "Customize your home screen layout and page behavior")
                 addSwitch(content, "Show clock and date", settings.getClockVisible()) {
                     settings.setClockVisible(it)
                 }
@@ -210,7 +243,7 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "Dock" -> {
-                addPageHeading("Dock", "Control the shortcuts at the bottom of your home screen")
+                addPageHeading("Dock Studio", "Arrange and customize your favorite app shortcuts")
                 addSwitch(content, "Show app names", settings.getDockLabelsVisible()) {
                     settings.setDockLabelsVisible(it)
                 }
