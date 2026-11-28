@@ -76,6 +76,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun createAppIcon(info: ResolveInfo): ImageView {
+        return ImageView(this).apply {
+            setImageDrawable(info.loadIcon(packageManager))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            setPadding(0, 0, 0, 0)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -235,10 +244,7 @@ class MainActivity : Activity() {
                 }
             }
 
-            val icon = ImageView(this).apply {
-                setImageDrawable(info.loadIcon(packageManager))
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
+            val icon = createAppIcon(info)
 
             item.addView(
                 icon,
