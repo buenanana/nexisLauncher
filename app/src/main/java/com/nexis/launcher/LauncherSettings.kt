@@ -498,6 +498,9 @@ class LauncherSettings(context: Context) {
     fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply() }
 
     // App Drawer Studio
+    fun getDrawerLayout(): Int = preferences.getInt("drawer_layout", 0).coerceIn(0, 1)
+    fun setDrawerLayout(value: Int) { preferences.edit().putInt("drawer_layout", value.coerceIn(0, 1)).apply() }
+
     fun getDrawerColumns(): Int = preferences.getInt("drawer_columns", 4).coerceIn(3, 8)
     fun setDrawerColumns(value: Int) { preferences.edit().putInt("drawer_columns", value.coerceIn(3, 8)).apply() }
 

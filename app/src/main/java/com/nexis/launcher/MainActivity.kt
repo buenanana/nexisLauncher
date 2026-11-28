@@ -74,6 +74,10 @@ class MainActivity : Activity() {
     private val dockRemoveButtons = mutableListOf<View>()
     private val wiggleAnimators = mutableListOf<ObjectAnimator>()
     private lateinit var appGrid: GridLayout
+    private lateinit var horizontalPages: LinearLayout
+    private lateinit var horizontalScroll: HorizontalScrollView
+    private lateinit var pageIndicator: TextView
+    private lateinit var verticalScroll: ScrollView
     private lateinit var search: EditText
     private lateinit var emptyMessage: TextView
 
@@ -2997,22 +3001,77 @@ class MainActivity : Activity() {
             columnCount = settings.getDrawerColumns()
             useDefaultMargins = false
         }
+        horizontalPages = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
-        emptyMessage = TextView(this).apply {
-            text = "No applications found"
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(mutedColor)
-            visibility = View.GONE
+        var horizontalStartX = 0f
+        var horizontalStartY = 0f
+        var horizontalCloseTracking = false
+        horizontalScroll = object : HorizontalScrollView(this) {
+            private val gestureSlop = ViewConfiguration.get(context).scaledTouchSlop
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        horizontalStartX = event.x
+                        horizontalStartY = event.y
+                        horizontalCloseTracking = false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.x - horizontalStartX
+                        val dy = event.y - horizontalStartY
+                        if (dy > gestureSlop && abs(dy) > abs(dx) * 1.2f) {
+                            horizontalCloseTracking = true
+                            return true
+                        }
+                    }
+                }
+                return super.onInterceptTouchEvent(event)
+            }
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                when (event.action) {
+                    MotionEvent.ACTION_MOVE -> if (horizontalCloseTracking) {
+                        val distance = (event.y - horizontalStartY).coerceAtLeast(0f)
+                        val h = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                        drawer.translationY = distance.coerceAtMost(h)
+                        drawer.alpha = 1f - (drawer.translationY / h) * 0.18f
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (horizontalCloseTracking) {
+                            val distance = (event.y - horizontalStartY).coerceAtLeast(0f)
+                            val h = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                            val threshold = h * drawerGestureThreshold(settings.getDrawerCloseSensitivity())
+                            settleDrawer(distance < threshold)
+                            horizontalCloseTracking = false
+                            return true
+                        }
+                        post {
+                            val w = width.coerceAtLeast(1)
+                            val page = ((scrollX + w / 2) / w).coerceAtLeast(0)
+                            smoothScrollTo(page * w, 0)
+                        }
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        if (horizontalCloseTracking) settleDrawer(true)
+                        horizontalCloseTracking = false
+                    }
+                }
+                return if (horizontalCloseTracking) true else super.onTouchEvent(event)
+            }
+        }.apply {
+            isFillViewport = true
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            visibility = if (settings.getDrawerLayout() == 1) View.VISIBLE else View.GONE
+            addView(horizontalPages, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
         }
 
         var scrollStartX = 0f
         var scrollStartY = 0f
         var listCloseTracking = false
-
-        val scroll = object : ScrollView(this) {
+        verticalScroll = object : ScrollView(this) {
             private val gestureSlop = ViewConfiguration.get(context).scaledTouchSlop
-
             override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
@@ -3031,27 +3090,22 @@ class MainActivity : Activity() {
                 }
                 return super.onInterceptTouchEvent(event)
             }
-
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 when (event.action) {
-                    MotionEvent.ACTION_MOVE -> {
-                        if (listCloseTracking) {
-                            val distance = (event.y - scrollStartY).coerceAtLeast(0f)
-                            val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
-                            drawer.translationY = distance.coerceAtMost(height)
-                            drawer.alpha = 1f - (drawer.translationY / height) * 0.18f
-                            return true
-                        }
+                    MotionEvent.ACTION_MOVE -> if (listCloseTracking) {
+                        val distance = (event.y - scrollStartY).coerceAtLeast(0f)
+                        val h = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                        drawer.translationY = distance.coerceAtMost(h)
+                        drawer.alpha = 1f - (drawer.translationY / h) * 0.18f
+                        return true
                     }
-                    MotionEvent.ACTION_UP -> {
-                        if (listCloseTracking) {
-                            val distance = (event.y - scrollStartY).coerceAtLeast(0f)
-                            val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
-                            val closeThreshold = height * drawerGestureThreshold(settings.getDrawerCloseSensitivity())
-                            settleDrawer(distance < closeThreshold)
-                            listCloseTracking = false
-                            return true
-                        }
+                    MotionEvent.ACTION_UP -> if (listCloseTracking) {
+                        val distance = (event.y - scrollStartY).coerceAtLeast(0f)
+                        val h = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                        val threshold = h * drawerGestureThreshold(settings.getDrawerCloseSensitivity())
+                        settleDrawer(distance < threshold)
+                        listCloseTracking = false
+                        return true
                     }
                     MotionEvent.ACTION_CANCEL -> {
                         if (listCloseTracking) settleDrawer(true)
@@ -3063,16 +3117,25 @@ class MainActivity : Activity() {
         }.apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
-            // GridLayout's weighted columns need a definite viewport width.
-            // WRAP_CONTENT leaves its zero-width weighted cells with no space,
-            // which can make the drawer appear empty until it is rebuilt.
-            addView(
-                appGrid,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
+            addView(appGrid, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        pageIndicator = TextView(this).apply {
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(mutedColor)
+            setPadding(0, dp(5), 0, dp(7))
+            visibility = View.GONE
+        }
+
+        emptyMessage = TextView(this).apply {
+            text = "No applications found"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(mutedColor)
+            visibility = View.GONE
         }
 
         search.addTextChangedListener(object : TextWatcher {
@@ -3120,12 +3183,16 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            scroll,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
+            verticalScroll,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
+        content.addView(
+            horizontalScroll,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
+        content.addView(
+            pageIndicator,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
 
         drawer.addView(
@@ -3140,6 +3207,7 @@ class MainActivity : Activity() {
 
     private fun showApps(query: String) {
         appGrid.removeAllViews()
+        horizontalPages.removeAllViews()
         if (!appPresentationReady) {
             emptyMessage.text = "Loading applications..."
             emptyMessage.visibility = View.VISIBLE
@@ -3163,7 +3231,35 @@ class MainActivity : Activity() {
         emptyMessage.visibility =
             if (filtered.isEmpty()) View.VISIBLE else View.GONE
 
-        filtered.forEach { info ->
+        val horizontalMode = settings.getDrawerLayout() == 1
+        verticalScroll.visibility = if (horizontalMode) View.GONE else View.VISIBLE
+        horizontalScroll.visibility = if (horizontalMode) View.VISIBLE else View.GONE
+        pageIndicator.visibility = View.GONE
+        val columns = settings.getDrawerColumns()
+        val rowsPerPage = 5
+        val pageCapacity = columns * rowsPerPage
+        val gridPages = mutableListOf<GridLayout>()
+        if (horizontalMode && filtered.isNotEmpty()) {
+            val pageWidth = (resources.displayMetrics.widthPixels - dp(36)).coerceAtLeast(dp(220))
+            val pageCount = (filtered.size + pageCapacity - 1) / pageCapacity
+            repeat(pageCount) {
+                val pageGrid = GridLayout(this).apply {
+                    columnCount = columns
+                    rowCount = rowsPerPage
+                    useDefaultMargins = false
+                }
+                horizontalPages.addView(pageGrid, LinearLayout.LayoutParams(
+                    pageWidth, ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+                gridPages.add(pageGrid)
+            }
+            pageIndicator.text = "1  /  " + pageCount
+            pageIndicator.visibility = if (pageCount > 1) View.VISIBLE else View.GONE
+            horizontalScroll.scrollTo(0, 0)
+        }
+
+        filtered.forEachIndexed { index, info ->
+            val targetGrid = if (horizontalMode) gridPages.getOrNull(index / pageCapacity) ?: appGrid else appGrid
 
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -3286,17 +3382,24 @@ class MainActivity : Activity() {
 
             val params = GridLayout.LayoutParams().apply {
                 width = 0
-                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                height = if (horizontalMode) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
                 columnSpec = GridLayout.spec(
-                    GridLayout.UNDEFINED,
-                    1f
+                    if (horizontalMode) index % columns else GridLayout.UNDEFINED, 1f
                 )
+                if (horizontalMode) rowSpec = GridLayout.spec((index % pageCapacity) / columns, 1f)
             }
-
-            appGrid.addView(item, params)
+            targetGrid.addView(item, params)
         }
         appGrid.requestLayout()
         appGrid.invalidate()
+        gridPages.forEach { it.requestLayout(); it.invalidate() }
+        if (horizontalMode && gridPages.size > 1) {
+            horizontalScroll.setOnScrollChangeListener { _, scrollX, _, _, _ ->
+                val w = horizontalScroll.width.coerceAtLeast(1)
+                val page = ((scrollX + w / 2) / w + 1).coerceIn(1, gridPages.size)
+                pageIndicator.text = page.toString() + "  /  " + gridPages.size
+            }
+        }
     }
 
     // APP LAUNCHING

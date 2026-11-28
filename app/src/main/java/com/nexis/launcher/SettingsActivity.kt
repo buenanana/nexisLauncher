@@ -204,6 +204,18 @@ class SettingsActivity : Activity() {
             "App drawer" -> {
                 addPageHeading("App drawer studio", "Shape the layout, organization, and feel of your application library")
 
+                addSection(content, "LAYOUT")
+                addChoiceSetting(content, "Drawer style",
+                    listOf("Vertical scrolling", "Horizontal pages"),
+                    settings.getDrawerLayout()) {
+                    settings.setDrawerLayout(it)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Horizontal pages gives the drawer a One UI-inspired layout. Swipe sideways to move between app pages.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(8)) })
+
                 addSection(content, "GRID & ICONS")
                 addSlider(content, "Grid columns", 3, 8, settings.getDrawerColumns(), 1) {
                     settings.setDrawerColumns(it)
