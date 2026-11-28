@@ -1128,6 +1128,7 @@ class MainActivity : Activity() {
             .create()
 
         var editing = false
+        var renderWorkspace: () -> Unit = {}
 
         fun removeFolderApp(packageName: String, moveToHome: Boolean, requestedTarget: Int? = null) {
             val remaining = settings.getFolderApps(folderId).filterNot { it == packageName }
@@ -1193,7 +1194,7 @@ class MainActivity : Activity() {
             pageContainer.setOnDragListener(null)
         }
 
-        fun renderWorkspace() {
+        renderWorkspace = {
             workspace.removeAllViews()
             val title = TextView(this).apply {
                 text = settings.getFolderName(folderId)
