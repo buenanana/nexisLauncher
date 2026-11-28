@@ -10,13 +10,13 @@
     </queries>
 
     <application
-        android:label="Nexis Launcher"
+        android:label="nexis Launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="false">
 
         <activity
             android:name=".MainActivity"
-            android:label="Nexis Launcher"
+            android:label="nexis Launcher"
             android:exported="true">
 
             <intent-filter>
@@ -30,6 +30,9 @@
             </intent-filter>
 
         </activity>
-
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="nexis Settings" />
     </application>
 </manifest>
