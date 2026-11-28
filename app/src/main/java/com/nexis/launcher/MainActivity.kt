@@ -3044,9 +3044,10 @@ class MainActivity : Activity() {
                             return true
                         }
                         post {
-                            val w = width.coerceAtLeast(1)
-                            val page = ((scrollX + w / 2) / w).coerceAtLeast(0)
-                            smoothScrollTo(page * w, 0)
+                            val pageWidth = horizontalPages.getChildAt(0)?.width?.takeIf { it > 0 }
+                                ?: width.coerceAtLeast(1)
+                            val page = ((scrollX + pageWidth / 2) / pageWidth).coerceAtLeast(0)
+                            smoothScrollTo(page * pageWidth, 0)
                         }
                     }
                     MotionEvent.ACTION_CANCEL -> {
@@ -3246,6 +3247,7 @@ class MainActivity : Activity() {
                     columnCount = columns
                     rowCount = rowsPerPage
                     useDefaultMargins = false
+                    alignmentMode = GridLayout.ALIGN_BOUNDS
                 }
                 horizontalPages.addView(pageGrid, LinearLayout.LayoutParams(
                     pageWidth, ViewGroup.LayoutParams.MATCH_PARENT
@@ -3253,7 +3255,7 @@ class MainActivity : Activity() {
                 gridPages.add(pageGrid)
             }
             pageIndicator.text = "1  /  " + pageCount
-            pageIndicator.visibility = if (pageCount > 1) View.VISIBLE else View.GONE
+            pageIndicator.visibility = View.VISIBLE
             horizontalScroll.scrollTo(0, 0)
         }
 
@@ -3381,21 +3383,25 @@ class MainActivity : Activity() {
 
             val params = GridLayout.LayoutParams().apply {
                 width = 0
-                height = if (horizontalMode) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
                 columnSpec = GridLayout.spec(
-                    if (horizontalMode) index % columns else GridLayout.UNDEFINED, 1f
+                    if (horizontalMode) index % columns else GridLayout.UNDEFINED,
+                    if (horizontalMode) 1f else 0f
                 )
-                if (horizontalMode) rowSpec = GridLayout.spec((index % pageCapacity) / columns, 1f)
+                if (horizontalMode) {
+                    rowSpec = GridLayout.spec((index % pageCapacity) / columns, GridLayout.TOP)
+                }
             }
             targetGrid.addView(item, params)
         }
         appGrid.requestLayout()
         appGrid.invalidate()
         gridPages.forEach { it.requestLayout(); it.invalidate() }
-        if (horizontalMode && gridPages.size > 1) {
+        if (horizontalMode && gridPages.isNotEmpty()) {
             horizontalScroll.setOnScrollChangeListener { _, scrollX, _, _, _ ->
-                val w = horizontalScroll.width.coerceAtLeast(1)
-                val page = ((scrollX + w / 2) / w + 1).coerceIn(1, gridPages.size)
+                val pageWidth = horizontalPages.getChildAt(0)?.width?.takeIf { it > 0 }
+                    ?: horizontalScroll.width.coerceAtLeast(1)
+                val page = ((scrollX + pageWidth / 2) / pageWidth + 1).coerceIn(1, gridPages.size)
                 pageIndicator.text = page.toString() + "  /  " + gridPages.size
             }
         }
