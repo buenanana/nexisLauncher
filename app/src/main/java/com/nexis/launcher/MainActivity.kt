@@ -3091,20 +3091,25 @@ class MainActivity : Activity() {
                     launchApp(info)
                 }
 
-                // Long-press to add an app to the home screen or hide it
-
+                // Long-press opens the app actions menu.
                 setOnLongClickListener {
                     val appName = appLabel(info)
                     val appPackage = info.activityInfo.packageName
+                    val onCurrentPage = settings.getHomeShortcutGrid(currentPage, 64)
+                        .contains(appPackage)
+                    val actions = mutableListOf(
+                        "Add to home screen",
+                        "App info",
+                        "Uninstall",
+                        "Hide from app drawer"
+                    )
+                    if (onCurrentPage) actions.add("Remove from this page")
 
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle(appName)
-                        .setItems(arrayOf(
-                            "Add to home screen",
-                            "Hide from app drawer"
-                        )) { _, choice ->
-                            when (choice) {
-                                0 -> {
+                        .setItems(actions.toTypedArray()) { _, choice ->
+                            when (actions[choice]) {
+                                "Add to home screen" -> {
                                     if (settings.addHomeShortcut(currentPage, appPackage)) {
                                         updatePage()
                                         Toast.makeText(
@@ -3120,9 +3125,41 @@ class MainActivity : Activity() {
                                         ).show()
                                     }
                                 }
-                                1 -> {
+                                "App info" -> {
+                                    try {
+                                        startActivity(Intent(
+                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.parse("package:$appPackage")
+                                        ))
+                                    } catch (_: Exception) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Unable to open app info",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                                "Uninstall" -> {
+                                    try {
+                                        startActivity(Intent(
+                                            Intent.ACTION_DELETE,
+                                            android.net.Uri.parse("package:$appPackage")
+                                        ))
+                                    } catch (_: Exception) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "This app cannot be uninstalled here",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                                "Hide from app drawer" -> {
                                     settings.hideApp(appPackage)
                                     recreate()
+                                }
+                                "Remove from this page" -> {
+                                    settings.removeHomeShortcut(currentPage, appPackage)
+                                    updatePage()
                                 }
                             }
                         }
