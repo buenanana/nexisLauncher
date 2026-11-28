@@ -1,16 +1,19 @@
 package com.nexis.launcher
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.widget.SeekBar
 import android.widget.TextView
 
 /**
  * Shared visual foundations for Nexis.
  *
- * Keep default design tokens here. Later customization stages can resolve these
- * values from LauncherSettings without every screen needing its own color logic.
+ * New UI should use these tokens and helpers instead of defining one-off
+ * colors, shapes, and interaction states.
  */
 object NexisDesign {
     val backgroundColor: Int = Color.rgb(25, 28, 34)
@@ -22,6 +25,8 @@ object NexisDesign {
     val dividerColor: Int = Color.rgb(65, 70, 80)
     val accentColor: Int = Color.rgb(180, 195, 215)
     val selectedColor: Int = Color.rgb(69, 79, 96)
+    val handleColor: Int = Color.rgb(75, 105, 145)
+    val dangerColor: Int = Color.rgb(150, 55, 65)
 
     const val radiusSmall = 12
     const val radiusMedium = 16
@@ -35,6 +40,17 @@ object NexisDesign {
             setColor(color)
             cornerRadius = dp(context, radiusDp).toFloat()
         }
+
+    fun interactiveSurface(
+        context: Context,
+        color: Int = surfaceColor,
+        radiusDp: Int = radiusMedium,
+        rippleColor: Int = Color.argb(48, 255, 255, 255)
+    ): RippleDrawable {
+        val shape = rounded(context, color, radiusDp)
+        val mask = rounded(context, Color.WHITE, radiusDp)
+        return RippleDrawable(ColorStateList.valueOf(rippleColor), shape, mask)
+    }
 
     fun text(
         context: Context,
@@ -51,7 +67,7 @@ object NexisDesign {
 
     fun styleAction(context: Context, view: TextView, emphasized: Boolean = false) {
         view.setTextColor(textColor)
-        view.background = rounded(
+        view.background = interactiveSurface(
             context,
             if (emphasized) selectedColor else surfaceColor,
             radiusMedium
@@ -61,5 +77,12 @@ object NexisDesign {
         view.minHeight = dp(context, 44)
         view.gravity = android.view.Gravity.CENTER
         view.setPadding(dp(context, 14), dp(context, 10), dp(context, 14), dp(context, 10))
+    }
+
+    fun styleSeekBar(context: Context, seekBar: SeekBar) {
+        val tint = ColorStateList.valueOf(accentColor)
+        seekBar.progressTintList = tint
+        seekBar.thumbTintList = tint
+        seekBar.progressBackgroundTintList = ColorStateList.valueOf(dividerColor)
     }
 }

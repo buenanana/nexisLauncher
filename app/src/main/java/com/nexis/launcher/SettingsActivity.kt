@@ -234,6 +234,7 @@ class SettingsActivity : Activity() {
         fun updateLabel(value: Int) { valueLabel.text = "$label: $value" }
         updateLabel(minimum + slider.progress * safeStep)
 
+        NexisDesign.styleSeekBar(this, slider)
         slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val value = minimum + progress * safeStep

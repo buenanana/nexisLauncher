@@ -988,6 +988,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             isClickable = true
             isFocusable = true
+            background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusMedium)
             setPadding(dp(3), dp(5), dp(3), dp(5))
 
             setOnClickListener {
@@ -1543,7 +1544,7 @@ class MainActivity : Activity() {
                 val header = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    background = rounded(Color.argb(215, 35, 39, 47), 9)
+                    background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall)
                     elevation = dp(4).toFloat()
                 }
                 val moveHandle = TextView(this).apply {
@@ -1553,6 +1554,7 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(10), 0, dp(6), 0)
                     isClickable = true
+                    background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall)
                 }
                 header.addView(moveHandle, LinearLayout.LayoutParams(0, dp(38), 1f))
                 val remove = TextView(this).apply {
@@ -1561,8 +1563,9 @@ class MainActivity : Activity() {
                     typeface = Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
-                    background = rounded(Color.argb(225, 150, 45, 55), 9)
+                    background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.dangerColor, NexisDesign.radiusSmall, Color.argb(70, 255, 255, 255))
                     isClickable = true
+                    contentDescription = "Widget options"
                     setOnClickListener { showWidgetOptions(widgetId) }
                 }
                 header.addView(remove, LinearLayout.LayoutParams(dp(40), dp(38)))
@@ -1610,12 +1613,15 @@ class MainActivity : Activity() {
                         typeface = Typeface.DEFAULT_BOLD
                         gravity = Gravity.CENTER
                         setTextColor(Color.WHITE)
-                        background = rounded(Color.argb(235, 75, 105, 145), 8)
+                        background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.handleColor, NexisDesign.radiusMedium, Color.argb(90, 255, 255, 255))
                         elevation = dp(7).toFloat()
+                        minWidth = dp(48)
+                        minHeight = dp(42)
+                        contentDescription = "Resize widget $edge edge"
                     }
                     val handleParams = if (edge == "left" || edge == "right")
-                        FrameLayout.LayoutParams(dp(34), dp(68), handleGravity)
-                    else FrameLayout.LayoutParams(dp(52), dp(26), handleGravity)
+                        FrameLayout.LayoutParams(dp(42), dp(76), handleGravity)
+                    else FrameLayout.LayoutParams(dp(68), dp(34), handleGravity)
                     wrapper.addView(handle, handleParams)
                     handle.setOnTouchListener(object : View.OnTouchListener {
                         var downX = 0f
