@@ -29,6 +29,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = LauncherSettings(this)
+        NexisDesign.configure(this)
 
         window.statusBarColor = NexisDesign.backgroundColor
         window.navigationBarColor = NexisDesign.backgroundColor
@@ -159,17 +160,92 @@ class SettingsActivity : Activity() {
                 addHiddenApps(content)
             }
             "Customization" -> {
-                addPageHeading("Customization", "Make Nexis look and feel like yours")
+                addPageHeading("Customization", "Shape the Nexis experience")
+                addSection(content, "THEME")
+                addChoiceSetting(content, "Color theme",
+                    listOf("Titanium Dark", "Midnight", "Light"),
+                    settings.getThemeMode()) {
+                    settings.setThemeMode(it)
+                }
+                addChoiceSetting(content, "Accent color",
+                    listOf("Titanium", "Ice Blue", "Violet", "Amber", "Mint", "Rose"),
+                    settings.getAccentPreset()) {
+                    settings.setAccentPreset(it)
+                }
+
+                addSection(content, "HOME SCREEN")
+                addChoiceSetting(content, "Home background",
+                    listOf("Wallpaper", "Solid surface"),
+                    settings.getHomeBackgroundStyle()) {
+                    settings.setHomeBackgroundStyle(it)
+                }
+
+                addSection(content, "DOCK")
+                addChoiceSetting(content, "Dock appearance",
+                    listOf("Frosted glass", "Solid", "Minimal"),
+                    settings.getDockStyle()) {
+                    settings.setDockStyle(it)
+                }
+                addSlider(content, "Dock opacity", 40, 100, settings.getDockOpacity()) {
+                    settings.setDockOpacity(it)
+                    NexisDesign.configure(this)
+                }
+
+                addSection(content, "APP DRAWER")
+                addSlider(content, "Drawer background opacity", 40, 100, settings.getDrawerOpacity()) {
+                    settings.setDrawerOpacity(it)
+                    NexisDesign.configure(this)
+                }
+
                 addComingSoonCard(
-                    "The customization engine is coming",
-                    "Accent colors, backgrounds, dock and drawer transparency, light and dark themes, and more are planned for Nexis 2.4.0."
-                )
-                addComingSoonCard(
-                    "One design system",
-                    "Nexis is being rebuilt around shared colors, shapes, spacing, and reusable interface components so appearance changes stay consistent."
+                    "Applied across Nexis",
+                    "Theme colors, accents, and shared components are centralized so redesigned screens stay visually consistent."
                 )
             }
         }
+    }
+
+    private fun addChoiceSetting(
+        parent: LinearLayout,
+        label: String,
+        options: List<String>,
+        selected: Int,
+        onSelected: (Int) -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 14)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            isClickable = true
+            isFocusable = true
+        }
+        val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        textColumn.addView(NexisDesign.text(this, label, 14f, NexisDesign.textColor, true))
+        textColumn.addView(NexisDesign.text(
+            this, options[selected.coerceIn(options.indices)], 12f, NexisDesign.mutedTextColor
+        ).apply { setPadding(0, dp(3), 0, 0) })
+        row.addView(textColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(NexisDesign.text(this, "›", 24f, NexisDesign.accentColor))
+        row.setOnClickListener {
+            val dialog = android.app.AlertDialog.Builder(this)
+                .setTitle(label)
+                .setSingleChoiceItems(options.toTypedArray(), selected) { shown, which ->
+                    shown.dismiss()
+                    onSelected(which)
+                    NexisDesign.configure(this)
+                    window.statusBarColor = NexisDesign.backgroundColor
+                    window.navigationBarColor = NexisDesign.backgroundColor
+                    buildSettings()
+                }
+                .setNegativeButton("Cancel", null)
+                .create()
+            dialog.setOnShowListener { NexisDesign.styleDialog(this, dialog) }
+            dialog.show()
+        }
+        parent.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
     }
 
     private fun addPageHeading(title: String, description: String) {

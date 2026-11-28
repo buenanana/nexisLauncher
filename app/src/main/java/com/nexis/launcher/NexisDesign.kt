@@ -13,22 +13,87 @@ import android.app.AlertDialog
 
 /**
  * Shared visual foundations for Nexis.
- *
- * New UI should use these tokens and helpers instead of defining one-off
- * colors, shapes, and interaction states.
+ * Theme values are loaded from LauncherSettings and consumed by every screen.
  */
 object NexisDesign {
-    val backgroundColor: Int = Color.rgb(25, 28, 34)
-    val surfaceColor: Int = Color.rgb(43, 47, 56)
-    val elevatedSurfaceColor: Int = Color.rgb(53, 58, 68)
-    val textColor: Int = Color.WHITE
-    val mutedTextColor: Int = Color.LTGRAY
-    val sectionTextColor: Int = Color.rgb(170, 180, 195)
-    val dividerColor: Int = Color.rgb(65, 70, 80)
-    val accentColor: Int = Color.rgb(180, 195, 215)
-    val selectedColor: Int = Color.rgb(69, 79, 96)
-    val handleColor: Int = Color.rgb(75, 105, 145)
-    val dangerColor: Int = Color.rgb(150, 55, 65)
+    var backgroundColor: Int = Color.rgb(25, 28, 34)
+        private set
+    var surfaceColor: Int = Color.rgb(43, 47, 56)
+        private set
+    var elevatedSurfaceColor: Int = Color.rgb(53, 58, 68)
+        private set
+    var textColor: Int = Color.WHITE
+        private set
+    var mutedTextColor: Int = Color.LTGRAY
+        private set
+    var sectionTextColor: Int = Color.rgb(170, 180, 195)
+        private set
+    var dividerColor: Int = Color.rgb(65, 70, 80)
+        private set
+    var accentColor: Int = Color.rgb(180, 195, 215)
+        private set
+    var selectedColor: Int = Color.rgb(69, 79, 96)
+        private set
+    var handleColor: Int = Color.rgb(75, 105, 145)
+        private set
+    var dangerColor: Int = Color.rgb(150, 55, 65)
+        private set
+
+    var dockStyle: Int = 0
+        private set
+    var dockOpacity: Int = 82
+        private set
+    var drawerOpacity: Int = 86
+        private set
+    var homeBackgroundStyle: Int = 0
+        private set
+
+    private val accents = intArrayOf(
+        Color.rgb(180, 195, 215),
+        Color.rgb(90, 165, 255),
+        Color.rgb(165, 125, 255),
+        Color.rgb(255, 177, 75),
+        Color.rgb(85, 205, 160),
+        Color.rgb(245, 115, 145)
+    )
+
+    fun accentColorFor(index: Int): Int = accents[index.coerceIn(0, accents.lastIndex)]
+
+    fun configure(context: Context) {
+        val prefs = context.getSharedPreferences("nexis_launcher_settings", Context.MODE_PRIVATE)
+        val theme = prefs.getInt("theme_mode", 0).coerceIn(0, 2)
+        val accent = accents[prefs.getInt("accent_preset", 0).coerceIn(0, accents.lastIndex)]
+
+        if (theme == 2) {
+            backgroundColor = Color.rgb(241, 244, 248)
+            surfaceColor = Color.rgb(255, 255, 255)
+            elevatedSurfaceColor = Color.rgb(231, 235, 242)
+            textColor = Color.rgb(29, 35, 45)
+            mutedTextColor = Color.rgb(101, 112, 130)
+            sectionTextColor = Color.rgb(103, 116, 137)
+            dividerColor = Color.rgb(216, 222, 232)
+            selectedColor = Color.argb(42, Color.red(accent), Color.green(accent), Color.blue(accent))
+            handleColor = Color.rgb(75, 105, 145)
+            dangerColor = Color.rgb(180, 55, 70)
+        } else {
+            backgroundColor = if (theme == 1) Color.rgb(13, 18, 29) else Color.rgb(25, 28, 34)
+            surfaceColor = if (theme == 1) Color.rgb(27, 35, 51) else Color.rgb(43, 47, 56)
+            elevatedSurfaceColor = if (theme == 1) Color.rgb(38, 48, 68) else Color.rgb(53, 58, 68)
+            textColor = Color.WHITE
+            mutedTextColor = Color.LTGRAY
+            sectionTextColor = Color.rgb(170, 180, 195)
+            dividerColor = if (theme == 1) Color.rgb(54, 67, 90) else Color.rgb(65, 70, 80)
+            selectedColor = Color.argb(65, Color.red(accent), Color.green(accent), Color.blue(accent))
+            handleColor = Color.rgb(75, 105, 145)
+            dangerColor = Color.rgb(150, 55, 65)
+        }
+
+        accentColor = accent
+        dockStyle = prefs.getInt("dock_style", 0).coerceIn(0, 2)
+        dockOpacity = prefs.getInt("dock_opacity", 82).coerceIn(40, 100)
+        drawerOpacity = prefs.getInt("drawer_opacity", 86).coerceIn(40, 100)
+        homeBackgroundStyle = prefs.getInt("home_background_style", 0).coerceIn(0, 1)
+    }
 
     const val radiusSmall = 12
     const val radiusMedium = 16
@@ -82,17 +147,13 @@ object NexisDesign {
     }
 
     fun styleDialog(context: Context, dialog: AlertDialog) {
-        dialog.window?.setBackgroundDrawable(
-            rounded(context, surfaceColor, radiusLarge)
-        )
+        dialog.window?.setBackgroundDrawable(rounded(context, surfaceColor, radiusLarge))
         dialog.window?.setDimAmount(0.48f)
 
         fun applyDialogTextColor(view: android.view.View) {
             if (view is TextView) view.setTextColor(textColor)
             if (view is android.view.ViewGroup) {
-                for (index in 0 until view.childCount) {
-                    applyDialogTextColor(view.getChildAt(index))
-                }
+                for (index in 0 until view.childCount) applyDialogTextColor(view.getChildAt(index))
             }
         }
         dialog.window?.decorView?.let { applyDialogTextColor(it) }
@@ -109,25 +170,18 @@ object NexisDesign {
             setTextColor(accentColor)
             isAllCaps = false
         }
-
         dialog.listView?.apply {
             divider = android.graphics.drawable.ColorDrawable(dividerColor)
             dividerHeight = dp(context, 1)
             setBackgroundColor(Color.TRANSPARENT)
-            for (index in 0 until childCount) {
-                (getChildAt(index) as? TextView)?.setTextColor(textColor)
-            }
+            for (index in 0 until childCount) (getChildAt(index) as? TextView)?.setTextColor(textColor)
         }
     }
 
     fun styleInput(context: Context, input: EditText) {
         input.setTextColor(textColor)
         input.setHintTextColor(mutedTextColor)
-        input.background = interactiveSurface(
-            context,
-            elevatedSurfaceColor,
-            radiusSmall
-        )
+        input.background = interactiveSurface(context, elevatedSurfaceColor, radiusSmall)
         input.setPadding(dp(context, 14), dp(context, 10), dp(context, 14), dp(context, 10))
     }
 

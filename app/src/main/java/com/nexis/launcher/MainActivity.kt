@@ -40,9 +40,9 @@ import kotlin.math.abs
 
 class MainActivity : Activity() {
 
-    private val panelColor = NexisDesign.surfaceColor
-    private val textColor = NexisDesign.textColor
-    private val mutedColor = NexisDesign.mutedTextColor
+    private val panelColor: Int get() = NexisDesign.surfaceColor
+    private val textColor: Int get() = NexisDesign.textColor
+    private val mutedColor: Int get() = NexisDesign.mutedTextColor
 
     private lateinit var settings: LauncherSettings
 
@@ -120,6 +120,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         settings = LauncherSettings(this)
+        NexisDesign.configure(this)
         appWidgetHost = AppWidgetHost(this, 1024)
         appWidgetManager = AppWidgetManager.getInstance(this)
 
@@ -299,7 +300,10 @@ class MainActivity : Activity() {
     private fun buildHome() {
         home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundColor(
+                if (NexisDesign.homeBackgroundStyle == 1) NexisDesign.backgroundColor
+                else Color.TRANSPARENT
+            )
             setPadding(dp(22), dp(35), dp(22), dp(18))
         }
 
@@ -371,45 +375,41 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(10), dp(8), dp(10))
 
-            val wallpaperBlur = blurredWallpaper
-            if (wallpaperBlur != null) {
-                val dockHeight = dp(dockIconSize + 50)
-                val cropTop = (
-                    wallpaperBlur.height - dockHeight - dp(18)
-                ).coerceIn(0, wallpaperBlur.height - 1)
-                val cropHeight = (wallpaperBlur.height - cropTop)
-                    .coerceAtLeast(1)
-                val dockImage = Bitmap.createBitmap(
-                    wallpaperBlur,
-                    0,
-                    cropTop,
-                    wallpaperBlur.width,
-                    cropHeight
-                )
-                background = BitmapDrawable(resources, dockImage).apply {
-                    gravity = Gravity.FILL
-                }
-                foreground = rounded(
-                    Color.argb(82, 43, 47, 56),
-                    22
-                )
-                clipToOutline = true
-                outlineProvider = object : ViewOutlineProvider() {
-                    override fun getOutline(
-                        view: View,
-                        outline: android.graphics.Outline
-                    ) {
-                        outline.setRoundRect(
-                            0,
-                            0,
-                            view.width,
-                            view.height,
-                            dp(22).toFloat()
+            when (NexisDesign.dockStyle) {
+                0 -> {
+                    val wallpaperBlur = blurredWallpaper
+                    if (wallpaperBlur != null) {
+                        val dockHeight = dp(dockIconSize + 50)
+                        val cropTop = (wallpaperBlur.height - dockHeight - dp(18))
+                            .coerceIn(0, wallpaperBlur.height - 1)
+                        val cropHeight = (wallpaperBlur.height - cropTop).coerceAtLeast(1)
+                        val dockImage = Bitmap.createBitmap(
+                            wallpaperBlur, 0, cropTop, wallpaperBlur.width, cropHeight
+                        )
+                        background = BitmapDrawable(resources, dockImage).apply { gravity = Gravity.FILL }
+                        foreground = rounded(
+                            Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(), 43, 47, 56), 22
+                        )
+                    } else {
+                        background = rounded(
+                            Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
+                                Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), 22
                         )
                     }
                 }
-            } else {
-                background = rounded(panelColor, 22)
+                1 -> background = rounded(
+                    Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
+                        Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), 22
+                )
+                else -> background = ColorDrawable(Color.TRANSPARENT)
+            }
+            if (NexisDesign.dockStyle != 2) {
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
+                    }
+                }
             }
         }
 
@@ -2243,11 +2243,21 @@ class MainActivity : Activity() {
                         BitmapDrawable(resources, wallpaperBlur).apply {
                             gravity = Gravity.FILL
                         },
-                        ColorDrawable(Color.argb(168, 25, 28, 34))
+                        ColorDrawable(Color.argb(
+                            (NexisDesign.drawerOpacity * 2.55f).toInt(),
+                            Color.red(NexisDesign.backgroundColor),
+                            Color.green(NexisDesign.backgroundColor),
+                            Color.blue(NexisDesign.backgroundColor)
+                        ))
                     )
                 )
             } else {
-                ColorDrawable(Color.argb(218, 25, 28, 34))
+                ColorDrawable(Color.argb(
+                    (NexisDesign.drawerOpacity * 2.55f).toInt(),
+                    Color.red(NexisDesign.backgroundColor),
+                    Color.green(NexisDesign.backgroundColor),
+                    Color.blue(NexisDesign.backgroundColor)
+                ))
             }
         }
 

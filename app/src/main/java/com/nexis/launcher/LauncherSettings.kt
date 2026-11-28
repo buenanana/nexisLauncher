@@ -368,3 +368,24 @@ class LauncherSettings(context: Context) {
             .apply()
     }
 }
+
+
+    // Customization engine
+
+    fun getThemeMode(): Int = preferences.getInt("theme_mode", 0).coerceIn(0, 2)
+    fun setThemeMode(value: Int) { preferences.edit().putInt("theme_mode", value.coerceIn(0, 2)).apply() }
+
+    fun getAccentPreset(): Int = preferences.getInt("accent_preset", 0).coerceIn(0, 5)
+    fun setAccentPreset(value: Int) { preferences.edit().putInt("accent_preset", value.coerceIn(0, 5)).apply() }
+
+    fun getHomeBackgroundStyle(): Int = preferences.getInt("home_background_style", 0).coerceIn(0, 1)
+    fun setHomeBackgroundStyle(value: Int) { preferences.edit().putInt("home_background_style", value.coerceIn(0, 1)).apply() }
+
+    fun getDockStyle(): Int = preferences.getInt("dock_style", 0).coerceIn(0, 2)
+    fun setDockStyle(value: Int) { preferences.edit().putInt("dock_style", value.coerceIn(0, 2)).apply() }
+
+    fun getDockOpacity(): Int = preferences.getInt("dock_opacity", 82).coerceIn(40, 100)
+    fun setDockOpacity(value: Int) { preferences.edit().putInt("dock_opacity", value.coerceIn(40, 100)).apply() }
+
+    fun getDrawerOpacity(): Int = preferences.getInt("drawer_opacity", 86).coerceIn(40, 100)
+    fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply() }
