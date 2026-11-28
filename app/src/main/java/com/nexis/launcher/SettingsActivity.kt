@@ -251,13 +251,49 @@ class SettingsActivity : Activity() {
                     NexisDesign.styleAction(this@SettingsActivity, this, true)
                     setOnClickListener {
                         NexisMotion.reset(previewTile)
-                        previewTile.alpha = 0f
-                        previewTile.scaleX = 0.82f
-                        previewTile.scaleY = 0.82f
-                        previewTile.translationY = dp(14).toFloat()
+
+                        if (!settings.getMotionEnabled()) {
+                            return@setOnClickListener
+                        }
+
+                        val startScale: Float
+                        val startAlpha: Float
+                        val startY: Float
+                        when (settings.getMotionPreset()) {
+                            1 -> {
+                                startScale = 0.62f
+                                startAlpha = 0f
+                                startY = dp(28).toFloat()
+                            }
+                            2 -> {
+                                startScale = 0.96f
+                                startAlpha = 0.25f
+                                startY = dp(4).toFloat()
+                            }
+                            3 -> {
+                                startScale = 0.58f
+                                startAlpha = 0f
+                                startY = dp(38).toFloat()
+                            }
+                            else -> {
+                                startScale = 0.84f
+                                startAlpha = 0f
+                                startY = dp(16).toFloat()
+                            }
+                        }
+
+                        previewTile.alpha = startAlpha
+                        previewTile.scaleX = startScale
+                        previewTile.scaleY = startScale
+                        previewTile.translationY = startY
+
                         NexisMotion.enter(previewTile)
-                            .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-                            .setDuration(NexisMotion.durationLong).start()
+                            .alpha(1f)
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .translationY(0f)
+                            .setDuration(NexisMotion.durationLong)
+                            .start()
                     }
                 }
                 previewCard.addView(previewButton)
