@@ -424,6 +424,9 @@ class SettingsActivity : Activity() {
                 addCustomColorRow(content, "Secondary text", "muted", NexisDesign.mutedTextColor)
                 addCustomColorRow(content, "Dividers", "divider", NexisDesign.dividerColor)
                 addCustomColorRow(content, "Danger / remove", "danger", NexisDesign.dangerColor)
+                addCustomColorRow(content, "Section labels", "section", NexisDesign.sectionTextColor)
+                addCustomColorRow(content, "Selected controls", "selected", NexisDesign.selectedColor)
+                addCustomColorRow(content, "Resize handles", "handle", NexisDesign.handleColor)
                 addSection(content, "LIVE THEME PREVIEW")
                 addThemePreview(content)
 
@@ -551,6 +554,9 @@ class SettingsActivity : Activity() {
             NexisDesign.surfaceColor,
             NexisDesign.elevatedSurfaceColor,
             NexisDesign.buttonColor,
+            NexisDesign.selectedColor,
+            NexisDesign.handleColor,
+            NexisDesign.sectionTextColor,
             NexisDesign.dividerColor
         ).forEach { color ->
             val swatch = View(this).apply {

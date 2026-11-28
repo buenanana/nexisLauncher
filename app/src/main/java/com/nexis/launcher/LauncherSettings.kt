@@ -498,7 +498,7 @@ class LauncherSettings(context: Context) {
     }
 
     fun setCustomThemeColor(key: String, color: String) {
-        val allowed = setOf("background", "surface", "elevated", "accent", "button", "text", "muted", "divider", "danger")
+        val allowed = setOf("background", "surface", "elevated", "accent", "button", "text", "muted", "divider", "danger", "section", "selected", "handle")
         if (key !in allowed) return
         preferences.edit().putString("custom_color_$key", color).apply()
     }
@@ -514,6 +514,9 @@ class LauncherSettings(context: Context) {
             .remove("custom_color_muted")
             .remove("custom_color_divider")
             .remove("custom_color_danger")
+            .remove("custom_color_section")
+            .remove("custom_color_selected")
+            .remove("custom_color_handle")
             .apply()
     }
 

@@ -132,11 +132,12 @@ object NexisDesign {
             mutedTextColor = customColor("muted", mutedTextColor)
             dividerColor = customColor("divider", dividerColor)
             dangerColor = customColor("danger", dangerColor)
-            sectionTextColor = mutedTextColor
-            selectedColor = Color.argb(
+            sectionTextColor = customColor("section", mutedTextColor)
+            handleColor = customColor("handle", handleColor)
+            selectedColor = customColor("selected", Color.argb(
                 if (theme == 2) 42 else 65,
                 Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)
-            )
+            ))
         }
 
         dockStyle = prefs.getInt("dock_style", 0).coerceIn(0, 2)
