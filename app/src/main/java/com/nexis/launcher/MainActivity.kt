@@ -449,7 +449,7 @@ class MainActivity : Activity() {
         iconPackManager = IconPackManager(this).apply { load(settings.getSelectedIconPack()) }
         NexisMotion.configure(this)
         NexisDesign.configure(this)
-        NexisDesign.configureSystemBars(this)
+        NexisDesign.configureLauncherSystemBars(this, settings)
 
         appWidgetHost = AppWidgetHost(this, 1024)
         appWidgetManager = AppWidgetManager.getInstance(this)
@@ -546,7 +546,7 @@ class MainActivity : Activity() {
         window.setBackgroundDrawableResource(
             android.R.color.transparent
         )
-        NexisDesign.configureSystemBars(this)
+        NexisDesign.configureLauncherSystemBars(this, settings)
 
         buildHome()
         buildDrawer()
@@ -685,6 +685,13 @@ class MainActivity : Activity() {
         }
         backgroundExecutor.shutdownNow()
         super.onDestroy()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::settings.isInitialized) {
+            NexisDesign.configureLauncherSystemBars(this, settings)
+        }
     }
 
     // REFRESH AFTER SETTINGS

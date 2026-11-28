@@ -26,7 +26,7 @@ class SettingsActivity : Activity() {
     private var categoryMotionDirection = 1f
 
     private val customizationPages = setOf(
-        "Home", "Dock", "App drawer", "Folders", "Theme", "Animation"
+        "Home", "Dock", "App drawer", "Folders", "Theme", "Animation", "System"
     )
 
     private val categories = listOf(
@@ -196,6 +196,11 @@ class SettingsActivity : Activity() {
                 addActionRow(content, "Folders", "Customize folder previews, backgrounds, and shape") {
                     activePage = "Folders"
                     showCategory("Folders")
+                }
+                addSection(content, "SYSTEM")
+                addActionRow(content, "Status Bar & System", "Customize status bar icons and immersive display behavior") {
+                    activePage = "System"
+                    showCategory("System")
                 }
                 addSection(content, "APPEARANCE & MOTION")
                 addActionRow(content, "Theme", "Customize colors, surfaces, shapes, and saved themes") {
@@ -378,6 +383,31 @@ class SettingsActivity : Activity() {
                     "Higher sensitivity requires a shorter swipe. The drawer follows your finger when opening or closing.",
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
+            }
+            "System" -> {
+                addPageHeading("Status Bar & System", "Customize the system bars while keeping Nexis edge-to-edge behavior unchanged")
+                addSection(content, "STATUS BAR")
+                addChoiceSetting(content, "Status bar icon appearance",
+                    listOf("Automatic", "Light icons", "Dark icons"),
+                    settings.getStatusBarIconAppearance()) {
+                    settings.setStatusBarIconAppearance(it)
+                    showCategory("System")
+                }
+                addSwitch(content, "Hide status bar", settings.isStatusBarHidden()) {
+                    settings.setStatusBarHidden(it)
+                }
+                addSection(content, "IMMERSIVE MODE")
+                addSwitch(content, "Hide navigation bar", settings.isNavigationBarHidden()) {
+                    settings.setNavigationBarHidden(it)
+                }
+                addSwitch(content, "Sticky immersive mode", settings.isImmersiveStickyEnabled()) {
+                    settings.setImmersiveStickyEnabled(it)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Immersive mode hides the selected system bars. Swipe from the screen edge to reveal them temporarily. Sticky mode lets Android hide them again after the temporary reveal. Android and Samsung may still show system controls when required. These settings affect the Nexis home screen, not other apps or this settings page.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(8), 0, dp(8)) })
             }
             "Folders" -> {
                 addPageHeading("Folders", "Set the default appearance for folders across your home screen")

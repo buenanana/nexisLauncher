@@ -88,6 +88,37 @@ object NexisDesign {
         window.decorView.systemUiVisibility = flags
     }
 
+    fun configureLauncherSystemBars(activity: Activity, settings: LauncherSettings) {
+        configureSystemBars(activity)
+        var flags = activity.window.decorView.systemUiVisibility
+
+        flags = flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        when (settings.getStatusBarIconAppearance()) {
+            1 -> Unit // Light icons use the default status bar appearance.
+            2 -> flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            else -> {
+                val lightBackground = (Color.red(backgroundColor) * 299 +
+                    Color.green(backgroundColor) * 587 +
+                    Color.blue(backgroundColor) * 114) / 1000 >= 150
+                if (lightBackground) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            }
+        }
+
+        if (settings.isStatusBarHidden()) flags = flags or View.SYSTEM_UI_FLAG_FULLSCREEN
+        else flags = flags and View.SYSTEM_UI_FLAG_FULLSCREEN.inv()
+
+        if (settings.isNavigationBarHidden()) flags = flags or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        else flags = flags and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION.inv()
+
+        val immersive = settings.isStatusBarHidden() || settings.isNavigationBarHidden()
+        if (immersive && settings.isImmersiveStickyEnabled()) {
+            flags = flags or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        } else {
+            flags = flags and View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY.inv()
+        }
+        activity.window.decorView.systemUiVisibility = flags
+    }
+
     fun configure(context: Context) {
         val prefs = context.getSharedPreferences("nexis_launcher_settings", Context.MODE_PRIVATE)
         val theme = prefs.getInt("theme_mode", 0).coerceIn(0, 2)

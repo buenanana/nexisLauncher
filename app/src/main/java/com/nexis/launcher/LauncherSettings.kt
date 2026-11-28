@@ -10,6 +10,17 @@ class LauncherSettings(context: Context) {
         Context.MODE_PRIVATE
     )
 
+    // Status bar and immersive display
+
+    fun getStatusBarIconAppearance(): Int = preferences.getInt("status_bar_icon_appearance", 0).coerceIn(0, 2)
+    fun setStatusBarIconAppearance(value: Int) { preferences.edit().putInt("status_bar_icon_appearance", value.coerceIn(0, 2)).apply() }
+    fun isStatusBarHidden(): Boolean = preferences.getBoolean("status_bar_hidden", false)
+    fun setStatusBarHidden(hidden: Boolean) { preferences.edit().putBoolean("status_bar_hidden", hidden).apply() }
+    fun isNavigationBarHidden(): Boolean = preferences.getBoolean("navigation_bar_hidden", false)
+    fun setNavigationBarHidden(hidden: Boolean) { preferences.edit().putBoolean("navigation_bar_hidden", hidden).apply() }
+    fun isImmersiveStickyEnabled(): Boolean = preferences.getBoolean("immersive_sticky_enabled", true)
+    fun setImmersiveStickyEnabled(enabled: Boolean) { preferences.edit().putBoolean("immersive_sticky_enabled", enabled).apply() }
+
     // Hidden applications
 
     fun getHiddenApps(): Set<String> {
