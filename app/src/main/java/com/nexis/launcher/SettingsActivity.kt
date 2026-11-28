@@ -21,16 +21,16 @@ class SettingsActivity : Activity() {
     private lateinit var settings: LauncherSettings
     private lateinit var content: LinearLayout
     private lateinit var categoryBar: LinearLayout
-    private var selectedCategory = "Studios"
-    private var activePage = "Studios"
+    private var selectedCategory = "Customize"
+    private var activePage = "Customize"
     private var categoryMotionDirection = 1f
 
-    private val studioPages = setOf(
-        "Home", "Dock", "App drawer", "Theme Studio", "Animation Studio"
+    private val customizationPages = setOf(
+        "Home", "Dock", "App drawer", "Theme", "Animation"
     )
 
     private val categories = listOf(
-        "Studios",
+        "Customize",
         "Hidden apps",
         "Icons",
         "Developer"
@@ -171,36 +171,36 @@ class SettingsActivity : Activity() {
         content.translationX = categoryMotionDirection * dp(18).toFloat()
         content.translationY = dp(3).toFloat()
         content.removeAllViews()
-        if (category in studioPages) {
-            addActionRow(content, "‹  All studios", "Return to the studio hub") {
-                activePage = "Studios"
-                showCategory("Studios")
+        if (category in customizationPages) {
+            addActionRow(content, "‹  Customize", "Return to Customize") {
+                activePage = "Customize"
+                showCategory("Customize")
             }
         }
         when (category) {
-            "Studios" -> {
-                addPageHeading("Studio hub", "All your nexis customization tools, together in one place")
+            "Customize" -> {
+                addPageHeading("Customize", "All your nexis customization tools, together in one place")
                 addSection(content, "PERSONALIZATION")
-                addActionRow(content, "Home Screen Studio", "Customize your home screen layout and page behavior") {
+                addActionRow(content, "Home Screen", "Customize your home screen layout and page behavior") {
                     activePage = "Home"
                     showCategory("Home")
                 }
-                addActionRow(content, "Dock Studio", "Arrange and customize your favorite app shortcuts") {
+                addActionRow(content, "Dock", "Arrange and customize your favorite app shortcuts") {
                     activePage = "Dock"
                     showCategory("Dock")
                 }
-                addActionRow(content, "App Drawer Studio", "Organize your apps, pages, labels, and search") {
+                addActionRow(content, "App Drawer", "Organize your apps, pages, labels, and search") {
                     activePage = "App drawer"
                     showCategory("App drawer")
                 }
                 addSection(content, "APPEARANCE & MOTION")
-                addActionRow(content, "Theme Studio", "Customize colors, surfaces, shapes, and saved themes") {
-                    activePage = "Theme Studio"
-                    showCategory("Theme Studio")
+                addActionRow(content, "Theme", "Customize colors, surfaces, shapes, and saved themes") {
+                    activePage = "Theme"
+                    showCategory("Theme")
                 }
-                addActionRow(content, "Animation Studio", "Control transitions, motion styles, and component animations") {
-                    activePage = "Animation Studio"
-                    showCategory("Animation Studio")
+                addActionRow(content, "Animation", "Control transitions, motion styles, and component animations") {
+                    activePage = "Animation"
+                    showCategory("Animation")
                 }
             }
             "Developer" -> {
@@ -221,7 +221,7 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "Home" -> {
-                addPageHeading("Home Screen Studio", "Customize your home screen layout and page behavior")
+                addPageHeading("Home Screen", "Customize your home screen layout and page behavior")
                 addSection(content, "CLOCK & DATE")
                 addSwitch(content, "Show clock and date", settings.getClockVisible()) {
                     settings.setClockVisible(it)
@@ -267,7 +267,7 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "Dock" -> {
-                addPageHeading("Dock Studio", "Arrange and customize your favorite app shortcuts")
+                addPageHeading("Dock", "Arrange and customize your favorite app shortcuts")
                 addSwitch(content, "Show app names", settings.getDockLabelsVisible()) {
                     settings.setDockLabelsVisible(it)
                 }
@@ -286,7 +286,7 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "App drawer" -> {
-                addPageHeading("App drawer studio", "Shape the layout, organization, and feel of your application library")
+                addPageHeading("App Drawer", "Shape the layout, organization, and feel of your application library")
 
                 addSection(content, "LAYOUT")
                 addChoiceSetting(content, "Drawer style",
@@ -403,8 +403,8 @@ class SettingsActivity : Activity() {
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(8), 0, dp(8)) })
             }
-            "Animation Studio" -> {
-                addPageHeading("Animation Studio", "Shape how nexis moves, responds, and feels")
+            "Animation" -> {
+                addPageHeading("Animation", "Shape how nexis moves, responds, and feels")
                 addSection(content, "MOTION STYLE")
                 addChoiceSetting(content, "Animation preset",
                     listOf("Smooth", "Spring", "Subtle", "Expressive", "Glide", "Pop", "Fade", "Snap"),
@@ -579,11 +579,11 @@ class SettingsActivity : Activity() {
                 addActionRow(advancedContainer, "Reset animation settings", "Restore the default smooth motion profile") {
                     settings.resetMotionSettings()
                     NexisMotion.configure(this)
-                    showCategory("Animation Studio")
+                    showCategory("Animation")
                 }
             }
-            "Theme Studio" -> {
-                addPageHeading("Theme Studio", "Shape the Nexis experience")
+            "Theme" -> {
+                addPageHeading("Theme", "Shape the Nexis experience")
                 addSection(content, "YOUR THEMES")
                 content.addView(NexisDesign.text(
                     this, "Save your current look, create variations, and switch between your own designs.",
@@ -801,7 +801,7 @@ class SettingsActivity : Activity() {
                 val snapshot = duplicate?.optJSONObject("snapshot") ?: currentThemeSnapshot()
                 library.put(org.json.JSONObject().put("name", name).put("snapshot", org.json.JSONObject(snapshot.toString())))
                 settings.setSavedThemeLibrary(library.toString())
-                dialog.dismiss(); showCategory("Theme Studio")
+                dialog.dismiss(); showCategory("Theme")
             }
         }
         dialog.show()
@@ -841,7 +841,7 @@ class SettingsActivity : Activity() {
                             val updated = org.json.JSONArray()
                             for (i in 0 until library.length()) if (i != index) updated.put(library.getJSONObject(i))
                             settings.setSavedThemeLibrary(updated.toString())
-                            showCategory("Theme Studio")
+                            showCategory("Theme")
                         }.showNexis()
                 }
             }.setNegativeButton("Back") { _, _ -> showSavedThemes() }.showNexis()
@@ -859,7 +859,7 @@ class SettingsActivity : Activity() {
                     val library = org.json.JSONArray(settings.getSavedThemeLibrary())
                     entry.put("name", name); library.put(index, entry)
                     settings.setSavedThemeLibrary(library.toString())
-                    showCategory("Theme Studio")
+                    showCategory("Theme")
                 }
             }.showNexis()
     }
