@@ -70,7 +70,8 @@ class MainActivity : Activity() {
     private lateinit var drawer: FrameLayout
     private lateinit var editOverlay: FrameLayout
     private lateinit var pageContainer: HomeSwipeLayout
-    private lateinit var pageIndicator: TextView
+    private lateinit var homePageIndicator: TextView
+    private lateinit var drawerPageIndicator: TextView
     private val dockRemoveButtons = mutableListOf<View>()
     private val wiggleAnimators = mutableListOf<ObjectAnimator>()
     private lateinit var appGrid: GridLayout
@@ -794,7 +795,7 @@ class MainActivity : Activity() {
             true
         }
 
-        pageIndicator = TextView(this).apply {
+        homePageIndicator = TextView(this).apply {
             textSize = 13f
             gravity = Gravity.CENTER
             setTextColor(mutedColor)
@@ -1017,7 +1018,7 @@ class MainActivity : Activity() {
             )
         )
 
-        home.addView(pageIndicator)
+        home.addView(homePageIndicator)
 
         home.addView(
             dock,
@@ -1553,7 +1554,7 @@ class MainActivity : Activity() {
             )
         }
 
-        pageIndicator.text =
+        homePageIndicator.text =
             "○  ".repeat(currentPage) + "●  " +
             "○  ".repeat(totalPages - currentPage - 1)
     }
@@ -3138,7 +3139,7 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ))
         }
-        pageIndicator = TextView(this).apply {
+        drawerPageIndicator = TextView(this).apply {
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(mutedColor)
@@ -3207,7 +3208,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         )
         content.addView(
-            pageIndicator,
+            drawerPageIndicator,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
 
@@ -3255,7 +3256,7 @@ class MainActivity : Activity() {
         val horizontalMode = settings.getDrawerLayout() == 1
         verticalScroll.visibility = if (horizontalMode) View.GONE else View.VISIBLE
         horizontalScroll.visibility = if (horizontalMode) View.VISIBLE else View.GONE
-        pageIndicator.visibility = View.GONE
+        drawerPageIndicator.visibility = View.GONE
         val columns = settings.getDrawerColumns()
         val rowsPerPage = 5
         val pageCapacity = columns * rowsPerPage
@@ -3275,8 +3276,8 @@ class MainActivity : Activity() {
                 ))
                 gridPages.add(pageGrid)
             }
-            pageIndicator.text = "1  /  " + pageCount
-            pageIndicator.visibility = View.VISIBLE
+            drawerPageIndicator.text = "1  /  " + pageCount
+            drawerPageIndicator.visibility = View.VISIBLE
             horizontalScroll.scrollTo(0, 0)
         }
 
@@ -3407,7 +3408,7 @@ class MainActivity : Activity() {
                 height = ViewGroup.LayoutParams.WRAP_CONTENT
                 columnSpec = GridLayout.spec(
                     if (horizontalMode) index % columns else GridLayout.UNDEFINED,
-                    if (horizontalMode) 1f else 0f
+                    1f
                 )
                 if (horizontalMode) {
                     rowSpec = GridLayout.spec((index % pageCapacity) / columns, GridLayout.TOP)
@@ -3423,7 +3424,7 @@ class MainActivity : Activity() {
                 val pageWidth = horizontalPages.getChildAt(0)?.width?.takeIf { it > 0 }
                     ?: horizontalScroll.width.coerceAtLeast(1)
                 val page = ((scrollX + pageWidth / 2) / pageWidth + 1).coerceIn(1, gridPages.size)
-                pageIndicator.text = page.toString() + "  /  " + gridPages.size
+                drawerPageIndicator.text = page.toString() + "  /  " + gridPages.size
             }
         }
     }
