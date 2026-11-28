@@ -268,7 +268,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun applyDockBackground(dock: FrameLayout, iconSize: Int) {
+    private fun applyDockBackground(dock: FrameLayout, iconSize: Int, cornerRadius: Int = 22) {
         when (NexisDesign.dockStyle) {
             0 -> {
                 val wallpaperBlur = blurredWallpaper
@@ -291,21 +291,21 @@ class MainActivity : Activity() {
                 } else {
                     dock.background = rounded(
                         Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
-                            Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), 22
+                            Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), cornerRadius
                     )
                 }
             }
             1 -> dock.background = rounded(
-                Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
-                    Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), 22
-            )
+                        Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
+                            Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), cornerRadius
+                    )
             else -> dock.background = ColorDrawable(Color.TRANSPARENT)
         }
     }
 
     private fun updateBlurredSurfaces() {
         if (::drawer.isInitialized) drawer.background = createDrawerBackground()
-        dockView?.let { dock -> applyDockBackground(dock, settings.getIconSize()) }
+        dockView?.let { dock -> applyDockBackground(dock, settings.getDockIconSize(), settings.getDockCornerRadius()) }
     }
 
 
@@ -805,14 +805,16 @@ class MainActivity : Activity() {
 
         // DOCK
 
-        val dockIconSize = (
-            settings.getIconSize() * settings.getDockIconScale() / 100f
-        ).toInt().coerceIn(28, 76)
+        val dockIconSize = settings.getDockIconSize()
+        val dockCornerRadius = settings.getDockCornerRadius()
+        val dockItemSpacing = settings.getDockItemSpacing()
+        val dockLabelSpacing = settings.getDockLabelSpacing()
 
         val dockColumns = settings.getDockColumns().coerceAtMost(settings.getDockIconCount())
         val dockRows = (settings.getDockIconCount() + dockColumns - 1) / dockColumns
-        val dockCellHeight = dockIconSize + if (settings.getDockLabelsVisible()) 30 else 12
-        val dockHeight = dockRows * dockCellHeight + 20
+        val dockCellHeight = dockIconSize +
+            if (settings.getDockLabelsVisible()) settings.getDockLabelSize() + dockLabelSpacing + 16 else 12
+        val dockHeight = dockRows * dockCellHeight + 20 + dockItemSpacing * 2
         val dock = object : FrameLayout(this) {
             private val dockClipPath = android.graphics.Path()
             private val dockClipBounds = android.graphics.RectF()
@@ -824,7 +826,7 @@ class MainActivity : Activity() {
                 }
                 dockClipPath.reset()
                 dockClipBounds.set(0f, 0f, width.toFloat(), height.toFloat())
-                val radius = dp(22).toFloat()
+                val radius = dp(dockCornerRadius).toFloat()
                 dockClipPath.addRoundRect(
                     dockClipBounds,
                     radius,
@@ -837,16 +839,16 @@ class MainActivity : Activity() {
                 canvas.restoreToCount(saveCount)
             }
         }.apply {
-            setPadding(dp(8), dp(10), dp(8), dp(10))
+            setPadding(dp(8), dp(10 + dockItemSpacing), dp(8), dp(10 + dockItemSpacing))
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: android.graphics.Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(dockCornerRadius).toFloat())
                 }
             }
             clipToOutline = true
         }
         dockView = dock
-        applyDockBackground(dock, dockIconSize)
+        applyDockBackground(dock, dockIconSize, dockCornerRadius)
 
         dockRemoveButtons.clear()
         val dockGrid = GridLayout(this).apply {
@@ -886,7 +888,7 @@ class MainActivity : Activity() {
 
             val label = TextView(this).apply {
                 text = appLabel(info)
-                textSize = 9f
+                textSize = settings.getDockLabelSize().toFloat()
                 visibility = if (settings.getDockLabelsVisible()) View.VISIBLE else View.GONE
                 setTextColor(textColor)
                 gravity = Gravity.CENTER
@@ -894,7 +896,12 @@ class MainActivity : Activity() {
                 ellipsize = TextUtils.TruncateAt.END
             }
 
-            item.addView(label)
+            item.addView(label, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = if (settings.getDockLabelsVisible()) dp(dockLabelSpacing) else 0
+            })
 
             val cell = GridLayout.LayoutParams(
                 GridLayout.spec(index / dockColumns),
@@ -902,7 +909,7 @@ class MainActivity : Activity() {
             ).apply {
                 width = 0
                 height = dp(dockCellHeight)
-                setMargins(dp(2), dp(1), dp(2), dp(1))
+                setMargins(dp(dockItemSpacing), dp(dockItemSpacing / 2), dp(dockItemSpacing), dp(dockItemSpacing / 2))
             }
             val dockItem = FrameLayout(this).apply {
                 alpha = 0f

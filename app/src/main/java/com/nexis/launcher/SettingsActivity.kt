@@ -268,20 +268,35 @@ class SettingsActivity : Activity() {
             }
             "Dock" -> {
                 addPageHeading("Dock", "Arrange and customize your favorite app shortcuts")
+                addSection(content, "APP LAYOUT")
                 addSwitch(content, "Show app names", settings.getDockLabelsVisible()) {
                     settings.setDockLabelsVisible(it)
                 }
-                addSlider(content, "Dock icon scale", 60, 110, settings.getDockIconScale(), 5) {
-                    settings.setDockIconScale(it)
+                addSlider(content, "Icon size", 28, 84, settings.getDockIconSize()) {
+                    settings.setDockIconSize(it)
                 }
-                addSlider(content, "Dock icon count", 2, 12, settings.getDockIconCount()) {
+                addSlider(content, "Label text size", 8, 14, settings.getDockLabelSize()) {
+                    settings.setDockLabelSize(it)
+                }
+                addSlider(content, "Icon and label spacing", 0, 10, settings.getDockLabelSpacing()) {
+                    settings.setDockLabelSpacing(it)
+                }
+                addSection(content, "DOCK GRID")
+                addSlider(content, "App count", 2, 12, settings.getDockIconCount()) {
                     settings.setDockIconCount(it)
                 }
-                addSlider(content, "Dock columns", 2, 6, settings.getDockColumns()) {
+                addSlider(content, "Columns", 2, 6, settings.getDockColumns()) {
                     settings.setDockColumns(it)
                 }
+                addSlider(content, "Item spacing", 0, 12, settings.getDockItemSpacing()) {
+                    settings.setDockItemSpacing(it)
+                }
+                addSection(content, "DOCK SHAPE")
+                addSlider(content, "Corner radius", 12, 32, settings.getDockCornerRadius()) {
+                    settings.setDockCornerRadius(it)
+                }
                 content.addView(NexisDesign.text(this,
-                    "The dock arranges selected apps into a grid. Rows adjust automatically to fit the icon count.",
+                    "The dock arranges selected apps into a grid. Rows adjust automatically to fit the app count.",
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }

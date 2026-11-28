@@ -374,6 +374,27 @@ class LauncherSettings(context: Context) {
         preferences.edit().putInt("dock_icon_scale", scale.coerceIn(60, 110)).apply()
     }
 
+    fun getDockIconSize(): Int {
+        val legacySize = (getIconSize() * getDockIconScale() / 100f).toInt().coerceIn(28, 76)
+        return preferences.getInt("dock_icon_size", legacySize).coerceIn(28, 84)
+    }
+
+    fun setDockIconSize(size: Int) {
+        preferences.edit().putInt("dock_icon_size", size.coerceIn(28, 84)).apply()
+    }
+
+    fun getDockLabelSize(): Int = preferences.getInt("dock_label_size", 9).coerceIn(8, 14)
+    fun setDockLabelSize(size: Int) { preferences.edit().putInt("dock_label_size", size.coerceIn(8, 14)).apply() }
+
+    fun getDockLabelSpacing(): Int = preferences.getInt("dock_label_spacing", 0).coerceIn(0, 10)
+    fun setDockLabelSpacing(spacing: Int) { preferences.edit().putInt("dock_label_spacing", spacing.coerceIn(0, 10)).apply() }
+
+    fun getDockItemSpacing(): Int = preferences.getInt("dock_item_spacing", 2).coerceIn(0, 12)
+    fun setDockItemSpacing(spacing: Int) { preferences.edit().putInt("dock_item_spacing", spacing.coerceIn(0, 12)).apply() }
+
+    fun getDockCornerRadius(): Int = preferences.getInt("dock_corner_radius", 22).coerceIn(12, 32)
+    fun setDockCornerRadius(radius: Int) { preferences.edit().putInt("dock_corner_radius", radius.coerceIn(12, 32)).apply() }
+
     // Icon appearance
 
     fun getIconShape(): Int = preferences.getInt("icon_shape", 0).coerceIn(0, IconShapeMask.labels.lastIndex)
