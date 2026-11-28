@@ -82,6 +82,7 @@ class MainActivity : Activity() {
     private var navigatingPage = false
     private var refreshOnResume = false
     private var drawerGestureActive = false
+    private var homeDrawerGestureIntent = false
 
     private val animationDuration = NexisMotion.durationMedium
 
@@ -437,7 +438,7 @@ class MainActivity : Activity() {
         pageContainer.isLongClickable = true
 
         pageContainer.setOnLongClickListener {
-            showEditPanel()
+            if (!homeDrawerGestureIntent) showEditPanel()
             true
         }
 
@@ -1177,7 +1178,10 @@ class MainActivity : Activity() {
                 setTextColor(mutedColor)
                 gravity = Gravity.CENTER
                 isLongClickable = true
-                setOnLongClickListener { showEditPanel(); true }
+                setOnLongClickListener {
+                    if (!homeDrawerGestureIntent) showEditPanel()
+                    true
+                }
             }
             pageContainer.addView(
                 empty,
@@ -2971,12 +2975,17 @@ class MainActivity : Activity() {
                     startX = event.x
                     startY = event.y
                     tracking = true
+                    homeDrawerGestureIntent = false
                 }
 
                 MotionEvent.ACTION_MOVE -> {
                     if (tracking) {
                         val dx = event.x - startX
                         val dy = event.y - startY
+                        if (dy < -dp(2) && abs(dy) > abs(dx) * 1.1f) {
+                            homeDrawerGestureIntent = true
+                            pageContainer.cancelLongPress()
+                        }
 
                         val horizontal =
                             abs(dx) > abs(dy) * 1.2f
@@ -2993,8 +3002,9 @@ class MainActivity : Activity() {
                     }
                 }
 
-                MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     tracking = false
+                    homeDrawerGestureIntent = false
                 }
             }
 
@@ -3041,12 +3051,14 @@ class MainActivity : Activity() {
                     }
                     tracking = false
                     drawerTracking = false
+                    homeDrawerGestureIntent = false
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     if (drawerTracking) settleDrawer(false)
                     tracking = false
                     drawerTracking = false
+                    homeDrawerGestureIntent = false
                     return true
                 }
             }
