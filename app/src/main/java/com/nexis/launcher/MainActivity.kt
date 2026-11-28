@@ -211,8 +211,8 @@ class MainActivity : Activity() {
         // DOCK
 
         val dockIconSize = (
-            settings.getIconSize() * 0.63f
-        ).toInt().coerceIn(28, 56)
+            settings.getIconSize() * 0.85f
+        ).toInt().coerceIn(32, 72)
 
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
