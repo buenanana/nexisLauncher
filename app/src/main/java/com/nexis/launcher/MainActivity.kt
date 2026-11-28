@@ -3209,7 +3209,12 @@ class MainActivity : Activity() {
         )
         content.addView(
             drawerPageIndicator,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(32)
+            }
         )
 
         drawer.addView(
