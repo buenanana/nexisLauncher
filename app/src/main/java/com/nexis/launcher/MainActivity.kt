@@ -1474,7 +1474,7 @@ class MainActivity : Activity() {
                     elevation = dp(4).toFloat()
                 }
                 val moveHandle = TextView(this).apply {
-                    text = "⠿  \${info.loadLabel(packageManager)}  ·  Move"
+                    text = "⠿  ${info.loadLabel(packageManager)}  ·  Move"
                     textSize = 11f
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER_VERTICAL
