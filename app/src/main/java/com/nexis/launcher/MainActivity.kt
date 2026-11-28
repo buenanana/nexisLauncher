@@ -343,10 +343,11 @@ class MainActivity : Activity() {
             showApps(if (::search.isInitialized) search.text.toString() else "")
             drawerAppsBuilt = appPresentationReady
         }
-        NexisMotion.enter(drawer)
+        NexisMotion.enter(drawer, NexisMotion.Component.DRAWER)
             .translationY(if (open) 0f else height)
             .alpha(if (open) 1f else 0f)
-            .setDuration(if (open) NexisMotion.durationMedium else NexisMotion.durationShort)
+            .setDuration(if (open) NexisMotion.duration(240L, NexisMotion.Component.DRAWER)
+                else NexisMotion.duration(180L, NexisMotion.Component.DRAWER))
             .withEndAction {
                 if (!open) {
                     drawer.visibility = View.GONE
@@ -524,9 +525,9 @@ class MainActivity : Activity() {
 
         setContentView(root)
         root.alpha = 0f
-        root.animate()
+        NexisMotion.enter(root, NexisMotion.Component.HOME)
             .alpha(1f)
-            .setDuration(NexisMotion.durationShort)
+            .setDuration(NexisMotion.duration(180L, NexisMotion.Component.HOME))
             .start()
         updatePage()
         loadAppCatalogAsync()
@@ -799,7 +800,11 @@ class MainActivity : Activity() {
                 height = dp(dockCellHeight)
                 setMargins(dp(2), dp(1), dp(2), dp(1))
             }
-            val dockItem = FrameLayout(this)
+            val dockItem = FrameLayout(this).apply {
+                alpha = 0f
+                scaleX = 0.92f
+                scaleY = 0.92f
+            }
             dockItem.addView(item, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -830,6 +835,14 @@ class MainActivity : Activity() {
                 dp(25), dp(25), Gravity.TOP or Gravity.END
             ))
             dockGrid.addView(dockItem, cell)
+            dockItem.post {
+                NexisMotion.enter(dockItem, NexisMotion.Component.DOCK)
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(NexisMotion.duration(180L, NexisMotion.Component.DOCK))
+                    .start()
+            }
         }
         dock.addView(dockGrid, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -966,10 +979,10 @@ class MainActivity : Activity() {
             pageContainer.width.toFloat()
         }
 
-        NexisMotion.animate(pageContainer)
+        NexisMotion.animate(pageContainer, NexisMotion.Component.HOME)
             .translationX(exitDistance)
             .alpha(0.25f)
-            .setDuration(NexisMotion.durationQuick)
+            .setDuration(NexisMotion.duration(120L, NexisMotion.Component.HOME))
             .withEndAction {
 
                 currentPage = nextPage
@@ -978,10 +991,10 @@ class MainActivity : Activity() {
 
                 pageContainer.translationX = -exitDistance
 
-                NexisMotion.animate(pageContainer)
+                NexisMotion.animate(pageContainer, NexisMotion.Component.HOME)
                     .translationX(0f)
                     .alpha(1f)
-                    .setDuration(NexisMotion.durationShort)
+                    .setDuration(NexisMotion.duration(180L, NexisMotion.Component.HOME))
                     .withEndAction {
                         navigatingPage = false
                         pageContainer.setLayerType(View.LAYER_TYPE_NONE, null)
@@ -2137,6 +2150,17 @@ class MainActivity : Activity() {
                 (resources.displayMetrics.widthPixels * 0.92f).toInt(),
                 WindowManager.LayoutParams.WRAP_CONTENT
             )
+            dialog.window?.decorView?.let { decor ->
+                decor.alpha = 0f
+                decor.scaleX = 0.94f
+                decor.scaleY = 0.94f
+                NexisMotion.enter(decor, NexisMotion.Component.FOLDER)
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(NexisMotion.duration(220L, NexisMotion.Component.FOLDER))
+                    .start()
+            }
         }
         renderWorkspace()
         dialog.show()

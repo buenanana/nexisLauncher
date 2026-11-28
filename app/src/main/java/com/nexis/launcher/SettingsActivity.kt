@@ -222,6 +222,36 @@ class SettingsActivity : Activity() {
                     NexisMotion.configure(this)
                 }
 
+                addSection(content, "COMPONENT MOTION")
+                content.addView(NexisDesign.text(
+                    this,
+                    "Fine-tune each part of nexis independently. Components inherit the global preset and speed until you change them here.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(8), 0, dp(10)) })
+                listOf(
+                    NexisMotion.Component.HOME to "Home screen",
+                    NexisMotion.Component.DRAWER to "App drawer",
+                    NexisMotion.Component.DOCK to "Dock",
+                    NexisMotion.Component.FOLDER to "Folders",
+                    NexisMotion.Component.SETTINGS to "Settings"
+                ).forEach { (component, label) ->
+                    addSection(content, label.uppercase())
+                    addChoiceSetting(content, "$label preset",
+                        listOf("Smooth", "Spring", "Subtle", "Expressive"),
+                        settings.getMotionPreset(component)) {
+                        settings.setMotionPreset(component, it)
+                        NexisMotion.configure(this)
+                    }
+                    addSlider(content, "$label speed", 50, 150, settings.getMotionSpeed(component), 5) {
+                        settings.setMotionSpeed(component, it)
+                        NexisMotion.configure(this)
+                    }
+                    addSwitch(content, "Enable $label animations", settings.getMotionComponentEnabled(component)) {
+                        settings.setMotionComponentEnabled(component, it)
+                        NexisMotion.configure(this)
+                    }
+                }
+
                 addSection(content, "LIVE PREVIEW")
                 val previewCard = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -304,7 +334,7 @@ class SettingsActivity : Activity() {
                 addSection(content, "ABOUT")
                 content.addView(NexisDesign.text(
                     this,
-                    "These controls adjust the shared motion engine. Your choices are saved automatically and apply throughout the launcher.",
+                    "Global motion sets the baseline. Component controls override it for individual areas, and your choices are saved automatically.",
                     13f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(8), 0, dp(8)) })
                 addActionRow(content, "Reset animation settings", "Restore the default smooth motion profile") {
@@ -383,11 +413,11 @@ class SettingsActivity : Activity() {
             }
         }
 
-        NexisMotion.enter(content)
+        NexisMotion.enter(content, NexisMotion.Component.SETTINGS)
             .alpha(1f)
             .translationX(0f)
             .translationY(0f)
-            .setDuration(NexisMotion.durationShort)
+            .setDuration(NexisMotion.duration(180L, NexisMotion.Component.SETTINGS))
             .start()
     }
 

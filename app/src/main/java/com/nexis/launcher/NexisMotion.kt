@@ -13,9 +13,18 @@ import android.animation.TimeInterpolator
  * Animation Studio settings are applied globally through this engine.
  */
 object NexisMotion {
+    enum class Component(val key: String) {
+        HOME("home"),
+        DRAWER("drawer"),
+        DOCK("dock"),
+        FOLDER("folder"),
+        SETTINGS("settings")
+    }
+
     private var enabled = true
     private var speed = 1f
     private var preset = 0
+    private var preferences: android.content.SharedPreferences? = null
 
     val durationQuick: Long get() = duration(120L)
     val durationShort: Long get() = duration(180L)
@@ -24,6 +33,13 @@ object NexisMotion {
 
     private fun duration(base: Long): Long =
         if (!enabled) 0L else (base * speed).toLong().coerceAtLeast(1L)
+
+    fun duration(base: Long, component: Component): Long {
+        if (!enabled || preferences?.getBoolean("motion_${component.key}_enabled", true) == false) return 0L
+        val componentSpeed = preferences?.getInt("motion_${component.key}_speed", (speed * 100).toInt())
+            ?.coerceIn(50, 150)?.div(100f) ?: speed
+        return (base * componentSpeed).toLong().coerceAtLeast(1L)
+    }
 
     private val standardEasing: TimeInterpolator by lazy {
         PathInterpolator(0.2f, 0f, 0f, 1f)
@@ -43,16 +59,21 @@ object NexisMotion {
 
     fun configure(context: Context) {
         val prefs = context.getSharedPreferences("nexis_launcher_settings", Context.MODE_PRIVATE)
+        preferences = prefs
         enabled = prefs.getBoolean("motion_enabled", true)
         speed = prefs.getInt("motion_speed", 100).coerceIn(50, 150) / 100f
         preset = prefs.getInt("motion_preset", 0).coerceIn(0, 3)
     }
 
-    private fun interpolator(entering: Boolean): TimeInterpolator = when (preset) {
-        1 -> springEasing
-        2 -> subtleEasing
-        3 -> expressiveEasing
-        else -> if (entering) enterEasing else standardEasing
+    private fun interpolator(entering: Boolean, component: Component? = null): TimeInterpolator {
+        val selectedPreset = if (component == null) preset else
+            preferences?.getInt("motion_${component.key}_preset", preset)?.coerceIn(0, 3) ?: preset
+        return when (selectedPreset) {
+            1 -> springEasing
+            2 -> subtleEasing
+            3 -> expressiveEasing
+            else -> if (entering) enterEasing else standardEasing
+        }
     }
 
     fun animate(view: View): ViewPropertyAnimator {
@@ -60,9 +81,14 @@ object NexisMotion {
         return view.animate().setInterpolator(interpolator(false))
     }
 
-    fun enter(view: View): ViewPropertyAnimator {
+    fun animate(view: View, component: Component): ViewPropertyAnimator {
         view.animate().cancel()
-        return view.animate().setInterpolator(interpolator(true))
+        return view.animate().setInterpolator(interpolator(false, component))
+    }
+
+    fun enter(view: View, component: Component): ViewPropertyAnimator {
+        view.animate().cancel()
+        return view.animate().setInterpolator(interpolator(true, component))
     }
 
     fun reset(view: View) {

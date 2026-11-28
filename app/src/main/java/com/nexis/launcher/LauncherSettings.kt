@@ -392,9 +392,38 @@ class LauncherSettings(context: Context) {
     fun setMotionSpeed(value: Int) { preferences.edit().putInt("motion_speed", value.coerceIn(50, 150)).apply() }
     fun getMotionEnabled(): Boolean = preferences.getBoolean("motion_enabled", true)
     fun setMotionEnabled(value: Boolean) { preferences.edit().putBoolean("motion_enabled", value).apply() }
+    fun getMotionPreset(component: NexisMotion.Component): Int =
+        preferences.getInt("motion_${component.key}_preset", getMotionPreset()).coerceIn(0, 3)
+
+    fun setMotionPreset(component: NexisMotion.Component, value: Int) {
+        preferences.edit().putInt("motion_${component.key}_preset", value.coerceIn(0, 3)).apply()
+    }
+
+    fun getMotionSpeed(component: NexisMotion.Component): Int =
+        preferences.getInt("motion_${component.key}_speed", getMotionSpeed()).coerceIn(50, 150)
+
+    fun setMotionSpeed(component: NexisMotion.Component, value: Int) {
+        preferences.edit().putInt("motion_${component.key}_speed", value.coerceIn(50, 150)).apply()
+    }
+
+    fun getMotionComponentEnabled(component: NexisMotion.Component): Boolean =
+        preferences.getBoolean("motion_${component.key}_enabled", true)
+
+    fun setMotionComponentEnabled(component: NexisMotion.Component, value: Boolean) {
+        preferences.edit().putBoolean("motion_${component.key}_enabled", value).apply()
+    }
+
     fun resetMotionSettings() {
-        preferences.edit().remove("motion_preset").remove("motion_speed")
-            .remove("motion_enabled").apply()
+        val editor = preferences.edit()
+            .remove("motion_preset")
+            .remove("motion_speed")
+            .remove("motion_enabled")
+        NexisMotion.Component.values().forEach { component ->
+            editor.remove("motion_${component.key}_preset")
+                .remove("motion_${component.key}_speed")
+                .remove("motion_${component.key}_enabled")
+        }
+        editor.apply()
     }
 
     // Customization engine
