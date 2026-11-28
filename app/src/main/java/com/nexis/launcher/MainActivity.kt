@@ -28,6 +28,8 @@ class MainActivity : Activity() {
     private val textColor = Color.WHITE
     private val mutedColor = Color.LTGRAY
 
+    private lateinit var settings: LauncherSettings
+
     private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
     private lateinit var drawer: FrameLayout
@@ -38,7 +40,9 @@ class MainActivity : Activity() {
     private lateinit var emptyMessage: TextView
 
     private var currentPage = 0
-    private val totalPages = 2
+    private val totalPages: Int
+        get() = settings.getPageCount()
+
     private var drawerOpen = false
     private var navigatingPage = false
 
@@ -50,7 +54,8 @@ class MainActivity : Activity() {
                 Intent.CATEGORY_LAUNCHER
             ), 0
         ).filter {
-            it.activityInfo.packageName != packageName
+            it.activityInfo.packageName != packageName &&
+            !settings.isAppHidden(it.activityInfo.packageName)
         }.sortedBy {
             it.loadLabel(packageManager).toString().lowercase()
         }
@@ -68,6 +73,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        settings = LauncherSettings(this)
+
+        currentPage = settings.getCurrentPage()
+            .coerceIn(0, totalPages - 1)
 
         window.addFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
@@ -137,6 +147,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(clock)
             addView(date)
+
+            visibility = if (settings.getClockVisible()) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
         }
 
         pageContainer = HomeSwipeLayout(this) { direction ->
@@ -279,6 +295,7 @@ class MainActivity : Activity() {
             .withEndAction {
 
                 currentPage = nextPage
+                settings.setCurrentPage(currentPage)
                 updatePage()
 
                 pageContainer.translationX = -exitDistance
@@ -343,7 +360,8 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.TRANSPARENT)
         }
 
-        // Swipe-down grab area. Only this area handles closing.
+        // Swipe-down grab area
+
         val handleArea = FrameLayout(this).apply {
             isClickable = true
         }
@@ -384,7 +402,6 @@ class MainActivity : Activity() {
                 }
 
                 MotionEvent.ACTION_CANCEL -> true
-
                 else -> true
             }
         }
@@ -400,7 +417,7 @@ class MainActivity : Activity() {
         }
 
         appGrid = GridLayout(this).apply {
-            columnCount = 4
+            columnCount = settings.getGridColumns()
             useDefaultMargins = false
         }
 
@@ -412,7 +429,6 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
 
-        
         var scrollStartX = 0f
         var scrollStartY = 0f
 
@@ -422,7 +438,7 @@ class MainActivity : Activity() {
 
             addView(appGrid)
 
-            setOnTouchListener { view, event ->
+            setOnTouchListener { _, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
                         scrollStartX = event.x
@@ -446,7 +462,6 @@ class MainActivity : Activity() {
                 false
             }
         }
-
 
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(
@@ -537,6 +552,8 @@ class MainActivity : Activity() {
                 }
             }
 
+            val iconSize = dp(settings.getIconSize())
+
             val icon = ImageView(this).apply {
                 setImageDrawable(info.loadIcon(packageManager))
                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -544,7 +561,7 @@ class MainActivity : Activity() {
 
             item.addView(
                 icon,
-                LinearLayout.LayoutParams(dp(48), dp(48))
+                LinearLayout.LayoutParams(iconSize, iconSize)
             )
 
             val name = TextView(this).apply {
@@ -599,8 +616,6 @@ class MainActivity : Activity() {
 
         drawerOpen = true
 
-        // Only clear the search if it actually contains text.
-        // Avoid rebuilding the entire app grid unnecessarily.
         if (search.text.isNotEmpty()) {
             search.setText("")
         }
