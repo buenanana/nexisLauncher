@@ -1129,6 +1129,70 @@ class MainActivity : Activity() {
 
         var editing = false
 
+        fun removeFolderApp(packageName: String, moveToHome: Boolean, requestedTarget: Int? = null) {
+            val remaining = settings.getFolderApps(folderId).filterNot { it == packageName }
+            val slots = settings.getHomeShortcutGrid(currentPage, 64)
+            val folderIndex = slots.indexOf("folder:$folderId")
+
+            if (remaining.size <= 1) {
+                if (folderIndex >= 0) slots[folderIndex] = remaining.firstOrNull().orEmpty()
+                settings.deleteFolder(folderId)
+            } else {
+                settings.setFolderApps(folderId, remaining)
+            }
+
+            if (moveToHome) {
+                val columns = settings.getHomeGridColumns()
+                val rows = settings.getHomeGridRows()
+                val capacity = (columns * rows).coerceAtMost(64)
+                val preferred = requestedTarget?.takeIf {
+                    it in 0 until capacity && it != folderIndex && slots[it].isBlank()
+                }
+                val target = preferred ?: (0 until capacity).firstOrNull {
+                    it != folderIndex && slots[it].isBlank()
+                }
+                if (target != null) {
+                    slots[target] = packageName
+                } else {
+                    Toast.makeText(this, "No free home screen space. The app was removed from the folder.", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            settings.setHomeShortcutGrid(currentPage, slots, 64)
+            if (remaining.size <= 1) {
+                dialog.dismiss()
+            } else {
+                renderWorkspace()
+            }
+            updatePage()
+        }
+
+        pageContainer.setOnDragListener { _, event ->
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED ->
+                    event.clipDescription?.label == "nexis-folder-app"
+                android.view.DragEvent.ACTION_DRAG_ENTERED -> true
+                android.view.DragEvent.ACTION_DRAG_EXITED -> true
+                android.view.DragEvent.ACTION_DROP -> {
+                    if (!editing) {
+                        false
+                    } else {
+                        val draggedPackage = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                        val columns = settings.getHomeGridColumns()
+                        val rows = settings.getHomeGridRows()
+                        val column = ((event.x / pageContainer.width.coerceAtLeast(1)) * columns).toInt().coerceIn(0, columns - 1)
+                        val row = ((event.y / pageContainer.height.coerceAtLeast(1)) * rows).toInt().coerceIn(0, rows - 1)
+                        removeFolderApp(draggedPackage, true, row * columns + column)
+                        true
+                    }
+                }
+                else -> true
+            }
+        }
+        dialog.setOnDismissListener {
+            pageContainer.setOnDragListener(null)
+        }
+
         fun renderWorkspace() {
             workspace.removeAllViews()
             val title = TextView(this).apply {
@@ -1310,9 +1374,7 @@ class MainActivity : Activity() {
                                     this@MainActivity, NexisDesign.dangerColor, NexisDesign.radiusLarge
                                 )
                                 setOnClickListener {
-                                    settings.removeFromFolder(folderId, packageName)
-                                    renderWorkspace()
-                                    updatePage()
+                                    removeFolderApp(packageName, false)
                                 }
                             }
                             cell.addView(remove, FrameLayout.LayoutParams(dp(25), dp(25), Gravity.TOP or Gravity.END))
