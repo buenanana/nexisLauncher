@@ -181,6 +181,15 @@ class SettingsActivity : Activity() {
                 addSlider(content, "Grid rows", 2, 8, settings.getHomeGridRows()) {
                     settings.setHomeGridRows(it)
                 }
+                addSection(content, "PAGE GESTURES")
+                addSlider(content, "Page swipe sensitivity", 1, 100, settings.getHomePageSensitivity(), 1) {
+                    settings.setHomePageSensitivity(it)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Higher sensitivity lets you switch home pages with a shorter swipe.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "Dock" -> {
                 addPageHeading("Dock", "Control the shortcuts at the bottom of your home screen")
@@ -209,6 +218,17 @@ class SettingsActivity : Activity() {
                     listOf("Vertical scrolling", "Horizontal pages"),
                     settings.getDrawerLayout()) {
                     settings.setDrawerLayout(it)
+                }
+                if (settings.getDrawerLayout() == 1) {
+                    addSection(content, "PAGE GESTURES")
+                    addSlider(content, "Page swipe sensitivity", 1, 100, settings.getDrawerPageSensitivity(), 1) {
+                        settings.setDrawerPageSensitivity(it)
+                    }
+                    content.addView(NexisDesign.text(
+                        this,
+                        "Higher sensitivity lets you switch drawer pages with a shorter swipe.",
+                        12f, NexisDesign.mutedTextColor
+                    ).apply { setPadding(0, dp(4), 0, dp(8)) })
                 }
                 content.addView(NexisDesign.text(
                     this,

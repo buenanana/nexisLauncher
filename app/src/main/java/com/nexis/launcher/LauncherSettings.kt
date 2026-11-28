@@ -497,6 +497,13 @@ class LauncherSettings(context: Context) {
     fun getDrawerOpacity(): Int = preferences.getInt("drawer_opacity", 86).coerceIn(40, 100)
     fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply() }
 
+    // Page swipe sensitivity
+    fun getHomePageSensitivity(): Int = preferences.getInt("home_page_sensitivity", 50).coerceIn(1, 100)
+    fun setHomePageSensitivity(value: Int) { preferences.edit().putInt("home_page_sensitivity", value.coerceIn(1, 100)).apply() }
+
+    fun getDrawerPageSensitivity(): Int = preferences.getInt("drawer_page_sensitivity", 50).coerceIn(1, 100)
+    fun setDrawerPageSensitivity(value: Int) { preferences.edit().putInt("drawer_page_sensitivity", value.coerceIn(1, 100)).apply() }
+
     // App Drawer Studio
     fun getDrawerLayout(): Int = preferences.getInt("drawer_layout", 0).coerceIn(0, 1)
     fun setDrawerLayout(value: Int) { preferences.edit().putInt("drawer_layout", value.coerceIn(0, 1)).apply() }

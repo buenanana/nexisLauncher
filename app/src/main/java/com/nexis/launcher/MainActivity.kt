@@ -1065,6 +1065,11 @@ class MainActivity : Activity() {
 
     // HOME PAGE NAVIGATION
 
+    private fun homePageSwipeThreshold(): Float {
+        val normalized = (settings.getHomePageSensitivity() - 1) / 99f
+        return dp((90f - normalized * 78f).toInt()).toFloat()
+    }
+
     private fun changePage(direction: Int) {
         if (navigatingPage || drawerOpen || editPanelOpen) return
 
@@ -3004,6 +3009,7 @@ class MainActivity : Activity() {
 
         var horizontalStartX = 0f
         var horizontalStartY = 0f
+        var horizontalStartScrollX = 0
         var horizontalCloseTracking = false
         horizontalScroll = object : HorizontalScrollView(this) {
             private val gestureSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -3012,6 +3018,7 @@ class MainActivity : Activity() {
                     MotionEvent.ACTION_DOWN -> {
                         horizontalStartX = event.x
                         horizontalStartY = event.y
+                        horizontalStartScrollX = scrollX
                         horizontalCloseTracking = false
                     }
                     MotionEvent.ACTION_MOVE -> {
@@ -3046,8 +3053,17 @@ class MainActivity : Activity() {
                         post {
                             val pageWidth = horizontalPages.getChildAt(0)?.width?.takeIf { it > 0 }
                                 ?: width.coerceAtLeast(1)
-                            val page = ((scrollX + pageWidth / 2) / pageWidth).coerceAtLeast(0)
-                            smoothScrollTo(page * pageWidth, 0)
+                            val dragDistance = scrollX - horizontalStartScrollX
+                            val sensitivity = settings.getDrawerPageSensitivity()
+                            val normalized = (sensitivity - 1) / 99f
+                            val requiredDistance = pageWidth * (0.45f - normalized * 0.37f)
+                            val startPage = (horizontalStartScrollX / pageWidth).coerceAtLeast(0)
+                            val targetPage = when {
+                                dragDistance <= -requiredDistance -> startPage + 1
+                                dragDistance >= requiredDistance -> startPage - 1
+                                else -> ((scrollX + pageWidth / 2) / pageWidth)
+                            }.coerceIn(0, (horizontalPages.childCount - 1).coerceAtLeast(0))
+                            smoothScrollTo(targetPage * pageWidth, 0)
                         }
                     }
                     MotionEvent.ACTION_CANCEL -> {
@@ -3549,7 +3565,7 @@ class MainActivity : Activity() {
                             val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                             val progress = -dy / height
                             settleDrawer(progress >= drawerGestureThreshold(settings.getDrawerOpenSensitivity()))
-                        } else if (abs(dx) > dp(35) && abs(dx) > abs(dy) * 1.2f) {
+                        } else if (abs(dx) > homePageSwipeThreshold() && abs(dx) > abs(dy) * 1.2f) {
                             onSwipe(if (dx < 0) "left" else "right")
                         } else if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
                             onSwipe("up")
