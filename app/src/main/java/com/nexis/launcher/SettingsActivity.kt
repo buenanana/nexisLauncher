@@ -271,12 +271,24 @@ class SettingsActivity : Activity() {
                     settings.setMotionPreset(it)
                     NexisMotion.configure(this)
                 }
-                addSlider(content, "Animation speed", 50, 150, settings.getMotionSpeed(), 5) {
-                    settings.setMotionSpeed(it)
+                val componentSpeedControls = mutableListOf<Pair<NexisMotion.Component, SeekBar>>()
+                val componentAnimationSwitches = mutableListOf<Pair<NexisMotion.Component, Switch>>()
+
+                addSlider(content, "Animation speed", 50, 150, settings.getMotionSpeed(), 5) { value ->
+                    settings.setMotionSpeed(value)
+                    componentSpeedControls.forEach { (component, slider) ->
+                        settings.setMotionSpeed(component, value)
+                        slider.progress = ((value - 50) / 5).coerceIn(0, slider.max)
+                    }
                     NexisMotion.configure(this)
                 }
-                addSwitch(content, "Enable animations", settings.getMotionEnabled()) {
-                    settings.setMotionEnabled(it)
+                addSwitch(content, "Enable animations", settings.getMotionEnabled()) { enabled ->
+                    settings.setMotionEnabled(enabled)
+                    componentAnimationSwitches.forEach { (component, toggle) ->
+                        settings.setMotionComponentEnabled(component, enabled)
+                        toggle.isEnabled = enabled
+                        toggle.isChecked = enabled
+                    }
                     NexisMotion.configure(this)
                 }
 
@@ -330,14 +342,24 @@ class SettingsActivity : Activity() {
                         settings.setMotionPreset(component, it)
                         NexisMotion.configure(this)
                     }
-                    addSlider(advancedContainer, "$label speed", 50, 150, settings.getMotionSpeed(component), 5) {
+                    val componentSpeedSlider = addSlider(
+                        advancedContainer, "$label speed", 50, 150, settings.getMotionSpeed(component), 5
+                    ) {
                         settings.setMotionSpeed(component, it)
                         NexisMotion.configure(this)
                     }
-                    addSwitch(advancedContainer, "Enable $label animations", settings.getMotionComponentEnabled(component)) {
+                    componentSpeedControls.add(component to componentSpeedSlider)
+
+                    val componentAnimationSwitch = addSwitch(
+                        advancedContainer,
+                        "Enable $label animations",
+                        settings.getMotionEnabled() && settings.getMotionComponentEnabled(component)
+                    ) {
                         settings.setMotionComponentEnabled(component, it)
                         NexisMotion.configure(this)
                     }
+                    componentAnimationSwitch.isEnabled = settings.getMotionEnabled()
+                    componentAnimationSwitches.add(component to componentAnimationSwitch)
                 }
 
                 addSection(advancedContainer, "LIVE PREVIEW")
@@ -1307,7 +1329,7 @@ class SettingsActivity : Activity() {
         initialValue: Int,
         step: Int = 1,
         onChanged: (Int) -> Unit
-    ) {
+    ): SeekBar {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(12), 0, dp(12))
@@ -1337,6 +1359,7 @@ class SettingsActivity : Activity() {
         container.addView(valueLabel)
         container.addView(slider)
         parent.addView(container)
+        return slider
     }
 
     private fun addSwitch(
@@ -1344,7 +1367,7 @@ class SettingsActivity : Activity() {
         label: String,
         initialValue: Boolean,
         onChanged: (Boolean) -> Unit
-    ) {
+    ): Switch {
         val toggle = Switch(this).apply {
             text = label
             textSize = 14f
@@ -1354,6 +1377,7 @@ class SettingsActivity : Activity() {
         }
         toggle.setPadding(0, dp(10), 0, dp(10))
         parent.addView(toggle)
+        return toggle
     }
 
     private fun addHiddenApps(parent: LinearLayout) {
