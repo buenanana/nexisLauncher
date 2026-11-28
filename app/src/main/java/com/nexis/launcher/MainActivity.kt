@@ -75,6 +75,8 @@ class MainActivity : Activity() {
 
     private var currentPage = 0
     private var blurredWallpaper: Bitmap? = null
+    private var statusBarInset = 0
+    private var navigationBarInset = 0
 
     private lateinit var appWidgetHost: AppWidgetHost
     private lateinit var appWidgetManager: AppWidgetManager
@@ -165,6 +167,9 @@ class MainActivity : Activity() {
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
                     )
+                    // The app catalog rebuilds the home hierarchy after the first frame.
+                    // Reapply the cached system-bar insets so the dock stays above navigation.
+                    applyHomeSystemInsets()
                     updatePage()
                 }
 
@@ -254,6 +259,25 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    private fun applyHomeSystemInsets() {
+        if (!::home.isInitialized) return
+        home.setPadding(
+            dp(22),
+            dp(35) + statusBarInset,
+            dp(22),
+            dp(18) + navigationBarInset
+        )
+    }
+
+    private fun navigationBarHeight(): Int {
+        val resourceId = resources.getIdentifier(
+            "navigation_bar_height",
+            "dimen",
+            "android"
+        )
+        return if (resourceId > 0) resources.getDimensionPixelSize(resourceId) else 0
+    }
 
     private fun rounded(color: Int, radius: Int): GradientDrawable =
         NexisDesign.rounded(this, color, radius)
@@ -486,12 +510,14 @@ class MainActivity : Activity() {
         buildEditPanel()
 
         root.setOnApplyWindowInsetsListener { _, insets ->
-            home.setPadding(
-                dp(22),
-                dp(35) + insets.systemWindowInsetTop,
-                dp(22),
-                dp(18) + insets.systemWindowInsetBottom
+            statusBarInset = insets.systemWindowInsetTop
+            // LAYOUT_HIDE_NAVIGATION can report a zero bottom inset on some Android
+            // versions/configurations. Keep at least the device's navigation-bar height.
+            navigationBarInset = maxOf(
+                insets.systemWindowInsetBottom,
+                navigationBarHeight()
             )
+            applyHomeSystemInsets()
             insets
         }
 
