@@ -3050,17 +3050,17 @@ class MainActivity : Activity() {
                             horizontalCloseTracking = false
                             return true
                         }
+                        val fingerDelta = event.x - horizontalStartX
                         post {
                             val pageWidth = horizontalPages.getChildAt(0)?.width?.takeIf { it > 0 }
                                 ?: width.coerceAtLeast(1)
-                            val dragDistance = scrollX - horizontalStartScrollX
                             val sensitivity = settings.getDrawerPageSensitivity()
                             val normalized = (sensitivity - 1) / 99f
                             val requiredDistance = pageWidth * (0.45f - normalized * 0.37f)
-                            val startPage = (horizontalStartScrollX / pageWidth).coerceAtLeast(0)
+                            val startPage = ((horizontalStartScrollX + pageWidth / 2) / pageWidth).coerceAtLeast(0)
                             val targetPage = when {
-                                dragDistance <= -requiredDistance -> startPage + 1
-                                dragDistance >= requiredDistance -> startPage - 1
+                                fingerDelta <= -requiredDistance -> startPage + 1
+                                fingerDelta >= requiredDistance -> startPage - 1
                                 else -> ((scrollX + pageWidth / 2) / pageWidth)
                             }.coerceIn(0, (horizontalPages.childCount - 1).coerceAtLeast(0))
                             smoothScrollTo(targetPage * pageWidth, 0)
