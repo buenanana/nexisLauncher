@@ -323,8 +323,9 @@ class MainActivity : Activity() {
         )
 
         pageIndicator.text =
-            "●  ".repeat(currentPage + 1) +
-            "○  ".repeat(totalPages - currentPage - 1)
+            "●  ".repeat(currentPage) +
+            "●  " +
+            "○  ".repeat(totalPages - currentPage)
     }
 
     // APP DRAWER
