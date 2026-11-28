@@ -1508,8 +1508,7 @@ class MainActivity : Activity() {
                 val hostView = appWidgetHost.createView(this, widgetId, info)
                 hostView.setAppWidget(widgetId, info)
                 wrapper.addView(hostView, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    (height - if (editPanelOpen) dp(56) else 0).coerceAtLeast(dp(60))
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
                 ))
             } catch (_: Exception) {
                 wrapper.addView(TextView(this).apply {
@@ -1517,7 +1516,7 @@ class MainActivity : Activity() {
                     setTextColor(textColor)
                     gravity = Gravity.CENTER
                 }, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
                 ))
             }
             if (editPanelOpen) {
