@@ -197,6 +197,14 @@ class SettingsActivity : Activity() {
                     activePage = "Folders"
                     showCategory("Folders")
                 }
+                addActionRow(content, "Widgets", "Customize widget surfaces, shape, and depth") {
+                    activePage = "Widgets"
+                    showCategory("Widgets")
+                }
+                addActionRow(content, "Search", "Customize the app drawer search field and controls") {
+                    activePage = "Search"
+                    showCategory("Search")
+                }
                 addSection(content, "SYSTEM")
                 addActionRow(content, "Status Bar & System", "Customize status bar icons and immersive display behavior") {
                     activePage = "System"
@@ -383,6 +391,46 @@ class SettingsActivity : Activity() {
                     "Higher sensitivity requires a shorter swipe. The drawer follows your finger when opening or closing.",
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
+            }
+            "Widgets" -> {
+                addPageHeading("Widgets", "Style the widget containers on your home screen")
+                addSection(content, "WIDGET SURFACE")
+                addChoiceSetting(content, "Background style",
+                    listOf("Soft translucent", "Theme surface", "Accent"),
+                    settings.getWidgetBackgroundStyle()) { settings.setWidgetBackgroundStyle(it) }
+                addSlider(content, "Background opacity", 0, 100, settings.getWidgetBackgroundOpacity(), 5) {
+                    settings.setWidgetBackgroundOpacity(it)
+                }
+                addSlider(content, "Corner radius", 8, 28, settings.getWidgetCornerRadius(), 1) {
+                    settings.setWidgetCornerRadius(it)
+                }
+                addSwitch(content, "Widget shadow", settings.isWidgetShadowEnabled()) {
+                    settings.setWidgetShadowEnabled(it)
+                }
+                content.addView(NexisDesign.text(this,
+                    "These settings style the Nexis container behind each widget. A widget can draw its own background, which may cover the container.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(8), 0, dp(8)) })
+            }
+            "Search" -> {
+                addPageHeading("Search", "Customize the app drawer search field")
+                addSection(content, "SEARCH FIELD")
+                addChoiceSetting(content, "Background style",
+                    listOf("Translucent", "Theme surface", "Accent"),
+                    settings.getSearchStyle()) { settings.setSearchStyle(it) }
+                addSlider(content, "Field height", 40, 60, settings.getSearchHeight(), 2) {
+                    settings.setSearchHeight(it)
+                }
+                addSlider(content, "Corner radius", 8, 28, settings.getSearchCornerRadius(), 1) {
+                    settings.setSearchCornerRadius(it)
+                }
+                addSwitch(content, "Show settings shortcut", settings.isSearchSettingsButtonVisible()) {
+                    settings.setSearchSettingsButtonVisible(it)
+                }
+                content.addView(NexisDesign.text(this,
+                    "Search still filters installed apps as you type. The visibility switch also controls the gear shortcut beside the field.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(8), 0, dp(8)) })
             }
             "System" -> {
                 addPageHeading("Status Bar & System", "Customize the system bars while keeping Nexis edge-to-edge behavior unchanged")

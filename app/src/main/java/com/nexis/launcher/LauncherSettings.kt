@@ -278,6 +278,26 @@ class LauncherSettings(context: Context) {
         preferences.edit().putInt("dock_columns", columns.coerceIn(2, 6)).apply()
     }
 
+    // Widget appearance
+    fun getWidgetBackgroundStyle(): Int = preferences.getInt("widget_background_style", 0).coerceIn(0, 2)
+    fun setWidgetBackgroundStyle(value: Int) { preferences.edit().putInt("widget_background_style", value.coerceIn(0, 2)).apply() }
+    fun getWidgetCornerRadius(): Int = preferences.getInt("widget_corner_radius", 14).coerceIn(8, 28)
+    fun setWidgetCornerRadius(value: Int) { preferences.edit().putInt("widget_corner_radius", value.coerceIn(8, 28)).apply() }
+    fun getWidgetBackgroundOpacity(): Int = preferences.getInt("widget_background_opacity", 15).coerceIn(0, 100)
+    fun setWidgetBackgroundOpacity(value: Int) { preferences.edit().putInt("widget_background_opacity", value.coerceIn(0, 100)).apply() }
+    fun isWidgetShadowEnabled(): Boolean = preferences.getBoolean("widget_shadow_enabled", true)
+    fun setWidgetShadowEnabled(value: Boolean) { preferences.edit().putBoolean("widget_shadow_enabled", value).apply() }
+
+    // Search appearance
+    fun getSearchStyle(): Int = preferences.getInt("search_style", 0).coerceIn(0, 2)
+    fun setSearchStyle(value: Int) { preferences.edit().putInt("search_style", value.coerceIn(0, 2)).apply() }
+    fun getSearchHeight(): Int = preferences.getInt("search_height", 48).coerceIn(40, 60)
+    fun setSearchHeight(value: Int) { preferences.edit().putInt("search_height", value.coerceIn(40, 60)).apply() }
+    fun getSearchCornerRadius(): Int = preferences.getInt("search_corner_radius", 14).coerceIn(8, 28)
+    fun setSearchCornerRadius(value: Int) { preferences.edit().putInt("search_corner_radius", value.coerceIn(8, 28)).apply() }
+    fun isSearchSettingsButtonVisible(): Boolean = preferences.getBoolean("search_settings_button_visible", true)
+    fun setSearchSettingsButtonVisible(value: Boolean) { preferences.edit().putBoolean("search_settings_button_visible", value).apply() }
+
     // Android home-screen widgets
 
     fun getWidgetIds(page: Int): List<Int> {

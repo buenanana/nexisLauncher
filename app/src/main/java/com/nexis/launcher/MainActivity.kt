@@ -2593,10 +2593,16 @@ class MainActivity : Activity() {
             var row = placement.row
             var columnSpan = placement.columnSpan
             var rowSpan = placement.rowSpan
+            val widgetBackground = when (settings.getWidgetBackgroundStyle()) {
+                1 -> NexisDesign.surfaceColor
+                2 -> NexisDesign.accentColor
+                else -> Color.WHITE
+            }
+            val widgetAlpha = (settings.getWidgetBackgroundOpacity() * 255 / 100).coerceIn(0, 255)
             val wrapper = FrameLayout(this).apply {
-                background = rounded(Color.argb(38, 255, 255, 255), 14)
+                background = rounded(Color.argb(widgetAlpha, Color.red(widgetBackground), Color.green(widgetBackground), Color.blue(widgetBackground)), settings.getWidgetCornerRadius())
                 clipToOutline = true
-                elevation = dp(5).toFloat()
+                elevation = if (settings.isWidgetShadowEnabled()) dp(5).toFloat() else 0f
             }
             try {
                 val hostView = appWidgetHost.createView(this, widgetId, info)
@@ -2884,6 +2890,16 @@ class MainActivity : Activity() {
 
     // APP DRAWER
 
+    private fun searchBackgroundColor(): Int {
+        val color = when (settings.getSearchStyle()) {
+            1 -> NexisDesign.surfaceColor
+            2 -> NexisDesign.accentColor
+            else -> panelColor
+        }
+        val alpha = if (settings.getSearchStyle() == 0) 160 else 230
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
     private fun buildDrawer() {
         drawer = FrameLayout(this).apply {
             background = createDrawerBackground()
@@ -2976,7 +2992,7 @@ class MainActivity : Activity() {
             setTextColor(textColor)
             setHintTextColor(mutedColor)
             setSingleLine(true)
-            background = rounded(panelColor, 14)
+            background = rounded(searchBackgroundColor(), settings.getSearchCornerRadius())
             setPadding(dp(14), 0, dp(14), 0)
         }
 
@@ -2996,6 +3012,7 @@ class MainActivity : Activity() {
             }
         }
 
+        val searchHeight = dp(settings.getSearchHeight())
         val searchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -3006,22 +3023,21 @@ class MainActivity : Activity() {
             search,
             LinearLayout.LayoutParams(
                 0,
-                dp(48),
+                searchHeight,
                 1f
             )
         )
 
         val buttonParams = LinearLayout.LayoutParams(
-            dp(48),
-            dp(48)
+            dp(settings.getSearchHeight()),
+            dp(settings.getSearchHeight())
         ).apply {
             marginStart = dp(9)
         }
 
-        searchRow.addView(
-            settingsButton,
-            buttonParams
-        )
+        if (settings.isSearchSettingsButtonVisible()) {
+            searchRow.addView(settingsButton, buttonParams)
+        }
 
         appGrid = GridLayout(this).apply {
             columnCount = settings.getDrawerColumns()
