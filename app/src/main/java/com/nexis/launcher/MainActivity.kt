@@ -148,7 +148,8 @@ class MainActivity : Activity() {
 
     private fun drawerGestureThreshold(sensitivity: Int): Float {
         val normalized = (sensitivity.coerceIn(1, 100) - 1) / 99f
-        return 0.55f - normalized * 0.43f
+        // Keep opening and closing matched, with a much shorter swipe at high sensitivity.
+        return 0.45f - normalized * 0.41f
     }
 
     private fun settleDrawer(open: Boolean) {
