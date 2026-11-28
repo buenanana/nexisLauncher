@@ -98,6 +98,15 @@ class MainActivity : Activity() {
     private fun rounded(color: Int, radius: Int): GradientDrawable =
         NexisDesign.rounded(this, color, radius)
 
+    private fun AlertDialog.Builder.showNexis(): AlertDialog {
+        val dialog = create()
+        dialog.setOnShowListener {
+            NexisDesign.styleDialog(this@MainActivity, dialog)
+        }
+        dialog.show()
+        return dialog
+    }
+
     private fun createAppIcon(info: ResolveInfo): ImageView {
         return ImageView(this).apply {
             setImageDrawable(info.loadIcon(packageManager))
@@ -1099,7 +1108,7 @@ class MainActivity : Activity() {
                 }
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .showNexis()
     }
 
     private fun showFolder(folderId: String) {
@@ -1112,6 +1121,7 @@ class MainActivity : Activity() {
                             val input = EditText(this).apply {
                                 setText(settings.getFolderName(folderId))
                                 setSingleLine(true)
+                                NexisDesign.styleInput(this@MainActivity, this)
                             }
                             AlertDialog.Builder(this)
                                 .setTitle("Rename folder")
@@ -1121,7 +1131,7 @@ class MainActivity : Activity() {
                                     updatePage()
                                 }
                                 .setNegativeButton("Cancel", null)
-                                .show()
+                                .showNexis()
                         }
                         1 -> {
                             val available = apps.filterNot { settings.getFolderApps(folderId).contains(it.activityInfo.packageName) }
@@ -1132,7 +1142,7 @@ class MainActivity : Activity() {
                                     updatePage()
                                 }
                                 .setNegativeButton("Cancel", null)
-                                .show()
+                                .showNexis()
                         }
                         2 -> {
                             val contents = settings.getFolderApps(folderId)
@@ -1147,7 +1157,7 @@ class MainActivity : Activity() {
                                     updatePage()
                                 }
                                 .setNegativeButton("Done", null)
-                                .show()
+                                .showNexis()
                         }
                         3 -> showFolderGridSettings(folderId)
                         4 -> {
@@ -1217,7 +1227,7 @@ class MainActivity : Activity() {
             .setTitle(settings.getFolderName(folderId))
             .setView(ScrollView(this).apply { addView(content) })
             .setNegativeButton("Close", null)
-            .show()
+            .showNexis()
     }
 
     private fun showFolderGridSettings(folderId: String) {
@@ -1249,7 +1259,7 @@ class MainActivity : Activity() {
                 updatePage()
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .showNexis()
     }
 
     private fun showDockManager() {
@@ -1274,7 +1284,7 @@ class MainActivity : Activity() {
             }
             .setNeutralButton("Reorder") { _, _ -> showDockOrderDialog(current) }
             .setNegativeButton("Cancel", null)
-            .show()
+            .showNexis()
     }
 
     private fun showDockOrderDialog(packages: MutableList<String>) {
@@ -1298,7 +1308,7 @@ class MainActivity : Activity() {
                         showDockOrderDialog(valid)
                     }
                     .setNegativeButton("Cancel", null)
-                    .show()
+                    .showNexis()
             }
             .setPositiveButton("Done") { _, _ ->
                 settings.setDockPackages(valid)
@@ -1340,7 +1350,7 @@ class MainActivity : Activity() {
                 }
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .showNexis()
     }
 
     private fun finishWidgetBinding() {
@@ -1719,7 +1729,7 @@ class MainActivity : Activity() {
                 appWidgetHost.deleteAppWidgetId(widgetId)
                 updatePage()
             }
-            .show()
+            .showNexis()
     }
 
     private fun showShortcutOptions(packageName: String) {
@@ -1760,7 +1770,7 @@ class MainActivity : Activity() {
                                 }
                             }
                             .setNegativeButton("Cancel", null)
-                            .show()
+                            .showNexis()
                     }
                     1 -> {
                         settings.removeHomeShortcut(currentPage, packageName)
@@ -1808,7 +1818,7 @@ class MainActivity : Activity() {
                             settings.setCurrentPage(currentPage)
                             updatePage()
                         }
-                        .show()
+                        .showNexis()
                 }
             }
             .setNeutralButton("Done", null)
@@ -2111,7 +2121,7 @@ class MainActivity : Activity() {
                             }
                         }
                         .setNegativeButton("Cancel", null)
-                        .show()
+                        .showNexis()
 
                     true
                 }

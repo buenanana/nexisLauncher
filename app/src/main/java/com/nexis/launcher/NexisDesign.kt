@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.EditText
+import android.app.AlertDialog
 
 /**
  * Shared visual foundations for Nexis.
@@ -77,6 +79,46 @@ object NexisDesign {
         view.minHeight = dp(context, 44)
         view.gravity = android.view.Gravity.CENTER
         view.setPadding(dp(context, 14), dp(context, 10), dp(context, 14), dp(context, 10))
+    }
+
+    fun styleDialog(context: Context, dialog: AlertDialog) {
+        dialog.window?.setBackgroundDrawable(
+            rounded(context, surfaceColor, radiusLarge)
+        )
+        dialog.window?.setDimAmount(0.48f)
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+            setTextColor(accentColor)
+            isAllCaps = false
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
+            setTextColor(mutedTextColor)
+            isAllCaps = false
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
+            setTextColor(accentColor)
+            isAllCaps = false
+        }
+
+        dialog.listView?.apply {
+            divider = android.graphics.drawable.ColorDrawable(dividerColor)
+            dividerHeight = dp(context, 1)
+            setBackgroundColor(Color.TRANSPARENT)
+            for (index in 0 until childCount) {
+                (getChildAt(index) as? TextView)?.setTextColor(textColor)
+            }
+        }
+    }
+
+    fun styleInput(context: Context, input: EditText) {
+        input.setTextColor(textColor)
+        input.setHintTextColor(mutedTextColor)
+        input.background = interactiveSurface(
+            context,
+            elevatedSurfaceColor,
+            radiusSmall
+        )
+        input.setPadding(dp(context, 14), dp(context, 10), dp(context, 14), dp(context, 10))
     }
 
     fun styleSeekBar(context: Context, seekBar: SeekBar) {
