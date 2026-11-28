@@ -32,6 +32,8 @@ object NexisDesign {
         private set
     var accentColor: Int = Color.rgb(180, 195, 215)
         private set
+    var buttonColor: Int = Color.rgb(69, 79, 96)
+        private set
     var selectedColor: Int = Color.rgb(69, 79, 96)
         private set
     var handleColor: Int = Color.rgb(75, 105, 145)
@@ -73,6 +75,7 @@ object NexisDesign {
             sectionTextColor = Color.rgb(103, 116, 137)
             dividerColor = Color.rgb(216, 222, 232)
             selectedColor = Color.argb(42, Color.red(accent), Color.green(accent), Color.blue(accent))
+            buttonColor = Color.rgb(225, 231, 240)
             handleColor = Color.rgb(75, 105, 145)
             dangerColor = Color.rgb(180, 55, 70)
         } else {
@@ -84,11 +87,33 @@ object NexisDesign {
             sectionTextColor = Color.rgb(170, 180, 195)
             dividerColor = if (theme == 1) Color.rgb(54, 67, 90) else Color.rgb(65, 70, 80)
             selectedColor = Color.argb(65, Color.red(accent), Color.green(accent), Color.blue(accent))
+            buttonColor = if (theme == 1) Color.rgb(38, 48, 68) else Color.rgb(53, 58, 68)
             handleColor = Color.rgb(75, 105, 145)
             dangerColor = Color.rgb(150, 55, 65)
         }
 
         accentColor = accent
+        if (prefs.getBoolean("custom_theme_enabled", false)) {
+            fun customColor(key: String, fallback: Int): Int {
+                val stored = prefs.getString("custom_color_$key", null) ?: return fallback
+                return try { Color.parseColor(stored) } catch (_: Exception) { fallback }
+            }
+            backgroundColor = customColor("background", backgroundColor)
+            surfaceColor = customColor("surface", surfaceColor)
+            elevatedSurfaceColor = customColor("elevated", elevatedSurfaceColor)
+            accentColor = customColor("accent", accentColor)
+            buttonColor = customColor("button", buttonColor)
+            textColor = customColor("text", textColor)
+            mutedTextColor = customColor("muted", mutedTextColor)
+            dividerColor = customColor("divider", dividerColor)
+            dangerColor = customColor("danger", dangerColor)
+            sectionTextColor = mutedTextColor
+            selectedColor = Color.argb(
+                if (theme == 2) 42 else 65,
+                Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)
+            )
+        }
+
         dockStyle = prefs.getInt("dock_style", 0).coerceIn(0, 2)
         dockOpacity = prefs.getInt("dock_opacity", 82).coerceIn(40, 100)
         drawerOpacity = prefs.getInt("drawer_opacity", 86).coerceIn(40, 100)
@@ -136,7 +161,7 @@ object NexisDesign {
         view.setTextColor(textColor)
         view.background = interactiveSurface(
             context,
-            if (emphasized) selectedColor else surfaceColor,
+            if (emphasized) buttonColor else surfaceColor,
             radiusMedium
         )
         view.isClickable = true

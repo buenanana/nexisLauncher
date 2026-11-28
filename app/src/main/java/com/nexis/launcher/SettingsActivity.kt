@@ -166,11 +166,36 @@ class SettingsActivity : Activity() {
                     listOf("Titanium Dark", "Midnight", "Light"),
                     settings.getThemeMode()) {
                     settings.setThemeMode(it)
+                    settings.setCustomThemeEnabled(false)
                 }
                 addChoiceSetting(content, "Accent color",
                     listOf("Titanium", "Ice Blue", "Violet", "Amber", "Mint", "Rose"),
                     settings.getAccentPreset()) {
                     settings.setAccentPreset(it)
+                    settings.setCustomThemeEnabled(false)
+                }
+
+                addSection(content, "CUSTOM THEME")
+                content.addView(NexisDesign.text(
+                    this,
+                    "Start with any preset, then fine-tune the colors used throughout Nexis. Changes are saved automatically.",
+                    13f,
+                    NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(8), 0, dp(10)) })
+                addCustomColorRow(content, "Accent color", "accent", NexisDesign.accentColor)
+                addCustomColorRow(content, "Background", "background", NexisDesign.backgroundColor)
+                addCustomColorRow(content, "Surface", "surface", NexisDesign.surfaceColor)
+                addCustomColorRow(content, "Elevated surface", "elevated", NexisDesign.elevatedSurfaceColor)
+                addCustomColorRow(content, "Button color", "button", NexisDesign.buttonColor)
+                addCustomColorRow(content, "Primary text", "text", NexisDesign.textColor)
+                addCustomColorRow(content, "Secondary text", "muted", NexisDesign.mutedTextColor)
+                addCustomColorRow(content, "Dividers", "divider", NexisDesign.dividerColor)
+                addCustomColorRow(content, "Danger / remove", "danger", NexisDesign.dangerColor)
+                addActionRow(content, "Reset custom colors", "Restore the selected preset palette") {
+                    settings.setCustomThemeEnabled(false)
+                    settings.clearCustomThemeColors()
+                    NexisDesign.configure(this)
+                    buildSettings()
                 }
 
                 addSection(content, "HOME SCREEN")
@@ -203,6 +228,96 @@ class SettingsActivity : Activity() {
                 )
             }
         }
+    }
+
+    private fun addCustomColorRow(parent: LinearLayout, label: String, key: String, color: Int) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 14)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            isClickable = true
+            isFocusable = true
+        }
+        val swatch = View(this).apply {
+            background = NexisDesign.rounded(this@SettingsActivity, color, 10)
+        }
+        row.addView(swatch, LinearLayout.LayoutParams(dp(34), dp(34)))
+        val name = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        name.addView(NexisDesign.text(this, label, 14f, NexisDesign.textColor, true))
+        name.addView(NexisDesign.text(this, String.format("#%06X", 0xFFFFFF and color), 12f, NexisDesign.mutedTextColor))
+        row.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(NexisDesign.text(this, "›", 24f, NexisDesign.accentColor))
+        row.setOnClickListener { showColorEditor(label, key, color) }
+        parent.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(7) })
+    }
+
+    private fun showColorEditor(label: String, key: String, currentColor: Int) {
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            hint = "#RRGGBB"
+            setText(String.format("#%06X", 0xFFFFFF and currentColor))
+            NexisDesign.styleInput(this@SettingsActivity, this)
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(input)
+            addView(NexisDesign.text(
+                this@SettingsActivity,
+                "Enter a hex color such as #7AA6D8",
+                12f,
+                NexisDesign.mutedTextColor
+            ).apply { setPadding(0, dp(8), 0, 0) })
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(label)
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply", null)
+            .create()
+        dialog.setOnShowListener {
+            NexisDesign.styleDialog(this, dialog)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val raw = input.text.toString().trim()
+                val normalized = if (raw.startsWith("#")) raw else "#$raw"
+                try {
+                    val parsed = Color.parseColor(normalized)
+                    settings.setCustomThemeColor(key, String.format("#%08X", parsed))
+                    settings.setCustomThemeEnabled(true)
+                    NexisDesign.configure(this)
+                    window.statusBarColor = NexisDesign.backgroundColor
+                    window.navigationBarColor = NexisDesign.backgroundColor
+                    dialog.dismiss()
+                    buildSettings()
+                } catch (_: IllegalArgumentException) {
+                    input.error = "Enter a valid hex color"
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun addActionRow(parent: LinearLayout, title: String, subtitle: String, action: () -> Unit) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = NexisDesign.interactiveSurface(this@SettingsActivity, NexisDesign.surfaceColor, 14)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        row.addView(NexisDesign.text(this, title, 14f, NexisDesign.textColor, true))
+        row.addView(NexisDesign.text(this, subtitle, 12f, NexisDesign.mutedTextColor)
+            .apply { setPadding(0, dp(3), 0, 0) })
+        parent.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(8) })
     }
 
     private fun addChoiceSetting(

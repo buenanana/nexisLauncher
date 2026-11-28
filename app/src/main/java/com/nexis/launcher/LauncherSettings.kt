@@ -390,4 +390,31 @@ class LauncherSettings(context: Context) {
     fun getDrawerOpacity(): Int = preferences.getInt("drawer_opacity", 86).coerceIn(40, 100)
     fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply()
 }
+    fun isCustomThemeEnabled(): Boolean =
+        preferences.getBoolean("custom_theme_enabled", false)
+
+    fun setCustomThemeEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean("custom_theme_enabled", enabled).apply()
+    }
+
+    fun setCustomThemeColor(key: String, color: String) {
+        val allowed = setOf("background", "surface", "elevated", "accent", "button", "text", "muted", "divider", "danger")
+        if (key !in allowed) return
+        preferences.edit().putString("custom_color_$key", color).apply()
+    }
+
+    fun clearCustomThemeColors() {
+        preferences.edit()
+            .remove("custom_color_background")
+            .remove("custom_color_surface")
+            .remove("custom_color_elevated")
+            .remove("custom_color_accent")
+            .remove("custom_color_button")
+            .remove("custom_color_text")
+            .remove("custom_color_muted")
+            .remove("custom_color_divider")
+            .remove("custom_color_danger")
+            .apply()
+    }
+
 }
