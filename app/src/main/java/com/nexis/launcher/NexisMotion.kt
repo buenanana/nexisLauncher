@@ -21,7 +21,8 @@ object NexisMotion {
         SETTINGS("settings"),
         PAGE("page"),
         OVERLAY("overlay"),
-        ICON("icon")
+        ICON("icon"),
+        DIALOG("dialog")
     }
 
     private var enabled = true

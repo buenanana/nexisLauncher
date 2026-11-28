@@ -207,6 +207,7 @@ object NexisDesign {
     }
 
     fun styleDialog(context: Context, dialog: AlertDialog) {
+        dialog.window?.setWindowAnimations(0)
         dialog.window?.setBackgroundDrawable(rounded(context, surfaceColor, radiusLarge))
         dialog.window?.setDimAmount(0.48f)
 
@@ -216,7 +217,26 @@ object NexisDesign {
                 for (index in 0 until view.childCount) applyDialogTextColor(view.getChildAt(index))
             }
         }
-        dialog.window?.decorView?.let { applyDialogTextColor(it) }
+        dialog.window?.decorView?.let { decor ->
+            applyDialogTextColor(decor)
+            NexisMotion.reset(decor)
+            val dialogDuration = NexisMotion.duration(220L, NexisMotion.Component.DIALOG)
+            if (dialogDuration == 0L) {
+                decor.alpha = 1f
+                decor.scaleX = 1f
+                decor.scaleY = 1f
+            } else {
+                decor.alpha = 0f
+                decor.scaleX = 0.94f
+                decor.scaleY = 0.94f
+                NexisMotion.enter(decor, NexisMotion.Component.DIALOG)
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(dialogDuration)
+                    .start()
+            }
+        }
 
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
             setTextColor(accentColor)

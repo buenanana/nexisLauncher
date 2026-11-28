@@ -2251,21 +2251,9 @@ class MainActivity : Activity() {
                 (resources.displayMetrics.widthPixels * 0.92f).toInt(),
                 WindowManager.LayoutParams.WRAP_CONTENT
             )
-            dialog.window?.decorView?.let { decor ->
-                decor.alpha = 0f
-                decor.scaleX = 0.94f
-                decor.scaleY = 0.94f
-                NexisMotion.enter(decor, NexisMotion.Component.FOLDER)
-                    .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(NexisMotion.duration(220L, NexisMotion.Component.FOLDER))
-                    .start()
-            }
         }
         renderWorkspace()
         dialog.show()
-        NexisDesign.styleDialog(this, dialog)
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.92f).toInt(),
             WindowManager.LayoutParams.WRAP_CONTENT

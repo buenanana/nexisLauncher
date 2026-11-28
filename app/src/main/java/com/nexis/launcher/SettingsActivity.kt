@@ -320,7 +320,8 @@ class SettingsActivity : Activity() {
                     NexisMotion.Component.SETTINGS to "Settings",
                     NexisMotion.Component.PAGE to "Page transitions",
                     NexisMotion.Component.OVERLAY to "Edit panels and overlays",
-                    NexisMotion.Component.ICON to "App icons"
+                    NexisMotion.Component.ICON to "App icons",
+                    NexisMotion.Component.DIALOG to "Dialogs"
                 ).forEach { (component, label) ->
                     addSection(advancedContainer, label.uppercase())
                     addChoiceSetting(advancedContainer, "$label preset",
