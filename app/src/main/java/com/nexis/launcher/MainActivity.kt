@@ -681,10 +681,31 @@ class MainActivity : Activity() {
         val dockRows = (settings.getDockIconCount() + dockColumns - 1) / dockColumns
         val dockCellHeight = dockIconSize + if (settings.getDockLabelsVisible()) 30 else 12
         val dockHeight = dockRows * dockCellHeight + 20
-        val dock = FrameLayout(this).apply {
+        val dock = object : FrameLayout(this) {
+            private val dockClipPath = android.graphics.Path()
+            private val dockClipBounds = android.graphics.RectF()
+
+            override fun draw(canvas: Canvas) {
+                if (width <= 0 || height <= 0) {
+                    super.draw(canvas)
+                    return
+                }
+                dockClipPath.reset()
+                dockClipBounds.set(0f, 0f, width.toFloat(), height.toFloat())
+                val radius = dp(22).toFloat()
+                dockClipPath.addRoundRect(
+                    dockClipBounds,
+                    radius,
+                    radius,
+                    android.graphics.Path.Direction.CW
+                )
+                val saveCount = canvas.save()
+                canvas.clipPath(dockClipPath)
+                super.draw(canvas)
+                canvas.restoreToCount(saveCount)
+            }
+        }.apply {
             setPadding(dp(8), dp(10), dp(8), dp(10))
-            // Clip every dock background style, including the layered wallpaper blur,
-            // to the same rounded outline.
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: android.graphics.Outline) {
                     outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
@@ -2908,7 +2929,16 @@ class MainActivity : Activity() {
         }.apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
-            addView(appGrid)
+            // GridLayout's weighted columns need a definite viewport width.
+            // WRAP_CONTENT leaves its zero-width weighted cells with no space,
+            // which can make the drawer appear empty until it is rebuilt.
+            addView(
+                appGrid,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
         }
 
         search.addTextChangedListener(object : TextWatcher {
@@ -3087,6 +3117,8 @@ class MainActivity : Activity() {
 
             appGrid.addView(item, params)
         }
+        appGrid.requestLayout()
+        appGrid.invalidate()
     }
 
     // APP LAUNCHING
