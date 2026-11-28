@@ -87,6 +87,16 @@ object NexisDesign {
         )
         dialog.window?.setDimAmount(0.48f)
 
+        fun applyDialogTextColor(view: android.view.View) {
+            if (view is TextView) view.setTextColor(textColor)
+            if (view is android.view.ViewGroup) {
+                for (index in 0 until view.childCount) {
+                    applyDialogTextColor(view.getChildAt(index))
+                }
+            }
+        }
+        dialog.window?.decorView?.let { applyDialogTextColor(it) }
+
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
             setTextColor(accentColor)
             isAllCaps = false

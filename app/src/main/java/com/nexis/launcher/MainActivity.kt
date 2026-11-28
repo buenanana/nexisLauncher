@@ -1322,27 +1322,31 @@ class MainActivity : Activity() {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(18), dp(8), dp(18), dp(8))
                     }
-                    val columnPicker = NumberPicker(this).apply {
-                        minValue = 2
-                        maxValue = 5
-                        value = settings.getFolderGridColumns(folderId)
-                        wrapSelectorWheel = false
+                    fun addGridSlider(label: String, initial: Int): Pair<TextView, SeekBar> {
+                        val valueLabel = NexisDesign.text(this, "$label · $initial", 13f, Color.WHITE, true)
+                        val slider = SeekBar(this).apply {
+                            max = 3
+                            progress = initial - 2
+                            NexisDesign.styleSeekBar(this@MainActivity, this)
+                        }
+                        slider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                                valueLabel.text = "$label · ${progress + 2}"
+                            }
+                            override fun onStartTrackingTouch(seekBar: SeekBar) {}
+                            override fun onStopTrackingTouch(seekBar: SeekBar) {}
+                        })
+                        panel.addView(valueLabel)
+                        panel.addView(slider)
+                        return valueLabel to slider
                     }
-                    val rowPicker = NumberPicker(this).apply {
-                        minValue = 2
-                        maxValue = 5
-                        value = settings.getFolderGridRows(folderId)
-                        wrapSelectorWheel = false
-                    }
-                    panel.addView(NexisDesign.text(this, "Columns", 13f, textColor, true))
-                    panel.addView(columnPicker)
-                    panel.addView(NexisDesign.text(this, "Rows", 13f, textColor, true))
-                    panel.addView(rowPicker)
+                    val columnControl = addGridSlider("Columns", settings.getFolderGridColumns(folderId))
+                    val rowControl = addGridSlider("Rows", settings.getFolderGridRows(folderId))
                     AlertDialog.Builder(this)
                         .setTitle("Folder grid size")
                         .setView(panel)
                         .setPositiveButton("Apply") { _, _ ->
-                            settings.setFolderGridSize(folderId, columnPicker.value, rowPicker.value)
+                            settings.setFolderGridSize(folderId, columnControl.second.progress + 2, rowControl.second.progress + 2)
                             renderWorkspace()
                         }
                         .setNegativeButton("Cancel", null)
@@ -1379,26 +1383,30 @@ class MainActivity : Activity() {
                         }
                         previewChoices.addView(option)
                     }
-                    val radiusPicker = NumberPicker(this).apply {
-                        minValue = 10
-                        maxValue = 28
-                        value = settings.getFolderCornerRadius(folderId)
-                        wrapSelectorWheel = false
+                    fun addAppearanceSlider(label: String, min: Int, max: Int, initial: Int): Pair<TextView, SeekBar> {
+                        val valueLabel = NexisDesign.text(this, "$label · $initial", 13f, Color.WHITE, true)
+                        val slider = SeekBar(this).apply {
+                            this.max = max - min
+                            progress = initial - min
+                            NexisDesign.styleSeekBar(this@MainActivity, this)
+                        }
+                        slider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                                valueLabel.text = "$label · ${progress + min}${if (label == "Opacity") "%" else " dp"}"
+                            }
+                            override fun onStartTrackingTouch(seekBar: SeekBar) {}
+                            override fun onStopTrackingTouch(seekBar: SeekBar) {}
+                        })
+                        panel.addView(valueLabel)
+                        panel.addView(slider)
+                        return valueLabel to slider
                     }
-                    val opacityPicker = NumberPicker(this).apply {
-                        minValue = 50
-                        maxValue = 100
-                        value = settings.getFolderOpacity(folderId)
-                        wrapSelectorWheel = false
-                    }
-                    panel.addView(NexisDesign.text(this, "Background", 13f, textColor, true))
+                    panel.addView(NexisDesign.text(this, "Background", 13f, Color.WHITE, true))
                     panel.addView(appearanceChoices)
-                    panel.addView(NexisDesign.text(this, "Home screen preview", 13f, textColor, true))
+                    panel.addView(NexisDesign.text(this, "Home screen preview", 13f, Color.WHITE, true))
                     panel.addView(previewChoices)
-                    panel.addView(NexisDesign.text(this, "Corner radius", 13f, textColor, true))
-                    panel.addView(radiusPicker)
-                    panel.addView(NexisDesign.text(this, "Opacity (%)", 13f, textColor, true))
-                    panel.addView(opacityPicker)
+                    val radiusControl = addAppearanceSlider("Corner radius", 10, 28, settings.getFolderCornerRadius(folderId))
+                    val opacityControl = addAppearanceSlider("Opacity", 50, 100, settings.getFolderOpacity(folderId))
                     AlertDialog.Builder(this)
                         .setTitle("Folder appearance")
                         .setView(ScrollView(this).apply { addView(panel) })
@@ -1409,8 +1417,8 @@ class MainActivity : Activity() {
                             settings.setFolderPreviewStyle(folderId, previewChoices.checkedRadioButtonId.let { id ->
                                 (panel.findViewById<RadioButton>(id)?.tag as? Int) ?: settings.getFolderPreviewStyle(folderId)
                             })
-                            settings.setFolderCornerRadius(folderId, radiusPicker.value)
-                            settings.setFolderOpacity(folderId, opacityPicker.value)
+                            settings.setFolderCornerRadius(folderId, radiusControl.second.progress + 10)
+                            settings.setFolderOpacity(folderId, opacityControl.second.progress + 50)
                             val updatedBase = when (settings.getFolderAppearance(folderId)) {
                                 1 -> Color.rgb(70, 80, 94)
                                 2 -> NexisDesign.selectedColor
@@ -1630,27 +1638,31 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
-        val columns = NumberPicker(this).apply {
-            minValue = 2
-            maxValue = 5
-            value = settings.getFolderGridColumns(folderId)
-            wrapSelectorWheel = false
+        fun addGridControl(label: String, initial: Int): SeekBar {
+            val valueLabel = NexisDesign.text(this, "$label · $initial", 13f, Color.WHITE, true)
+            val slider = SeekBar(this).apply {
+                max = 3
+                progress = initial - 2
+                NexisDesign.styleSeekBar(this@MainActivity, this)
+            }
+            slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    valueLabel.text = "$label · ${progress + 2}"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar) {}
+            })
+            panel.addView(valueLabel)
+            panel.addView(slider)
+            return slider
         }
-        val rows = NumberPicker(this).apply {
-            minValue = 2
-            maxValue = 5
-            value = settings.getFolderGridRows(folderId)
-            wrapSelectorWheel = false
-        }
-        panel.addView(TextView(this).apply { text = "Columns"; setTextColor(textColor) })
-        panel.addView(columns)
-        panel.addView(TextView(this).apply { text = "Rows"; setTextColor(textColor) })
-        panel.addView(rows)
+        val columns = addGridControl("Columns", settings.getFolderGridColumns(folderId))
+        val rows = addGridControl("Rows", settings.getFolderGridRows(folderId))
         AlertDialog.Builder(this)
             .setTitle("Folder grid size")
             .setView(panel)
             .setPositiveButton("Save") { _, _ ->
-                settings.setFolderGridSize(folderId, columns.value, rows.value)
+                settings.setFolderGridSize(folderId, columns.progress + 2, rows.progress + 2)
                 updatePage()
             }
             .setNegativeButton("Cancel", null)
