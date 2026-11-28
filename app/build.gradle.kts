@@ -7,12 +7,27 @@ android {
     namespace = "com.nexis.launcher"
     compileSdk = 35
 
+    signingConfigs {
+        create("nexis") {
+            storeFile = file("nexis-release.jks")
+            storePassword = System.getenv("NEXIS_SIGNING_PASSWORD")
+            keyAlias = "nexis"
+            keyPassword = System.getenv("NEXIS_SIGNING_PASSWORD")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.nexis.launcher"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.2.1"
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("nexis")
+        }
     }
 
     compileOptions {
