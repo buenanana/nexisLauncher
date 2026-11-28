@@ -76,7 +76,6 @@ class MainActivity : Activity() {
     private lateinit var appGrid: GridLayout
     private lateinit var horizontalPages: LinearLayout
     private lateinit var horizontalScroll: HorizontalScrollView
-    private lateinit var pageIndicator: TextView
     private lateinit var verticalScroll: ScrollView
     private lateinit var search: EditText
     private lateinit var emptyMessage: TextView
