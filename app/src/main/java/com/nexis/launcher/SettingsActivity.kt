@@ -403,6 +403,17 @@ class SettingsActivity : Activity() {
             }
             "Theme Studio" -> {
                 addPageHeading("Theme Studio", "Shape the Nexis experience")
+                addSection(content, "YOUR THEMES")
+                content.addView(NexisDesign.text(
+                    this, "Save your current look, create variations, and switch between your own designs.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(8)) })
+                addActionRow(content, "Save current theme", "Add this setup to your theme library") {
+                    promptSaveTheme()
+                }
+                addActionRow(content, "Manage saved themes", "Apply, rename, duplicate, or delete saved themes") {
+                    showSavedThemes()
+                }
                 addSection(content, "NEXIS PRESETS")
                 content.addView(NexisDesign.text(
                     this, "Choose a complete visual style. You can still fine-tune every color and appearance setting below.",
@@ -475,12 +486,16 @@ class SettingsActivity : Activity() {
                 addSection(content, "LIVE THEME PREVIEW")
                 addThemePreview(content)
 
-                addActionRow(content, "Reset custom colors", "Restore the selected preset palette") {
+                addActionRow(content, "Reset color palette", "Restore the selected preset colors") {
                     settings.setCustomThemeEnabled(false)
                     settings.clearCustomThemeColors()
                     settings.setThemePresetId("custom")
-                    NexisDesign.configure(this)
-                    buildSettings()
+                    applyThemeRefresh()
+                }
+                addActionRow(content, "Reset interface appearance", "Restore default corner style and radius") {
+                    settings.setInterfaceCornerStyle(1)
+                    settings.setInterfaceRadiusScale(100)
+                    applyThemeRefresh()
                 }
 
                 addSection(content, "HOME SCREEN")
@@ -500,11 +515,28 @@ class SettingsActivity : Activity() {
                     settings.setDockOpacity(it)
                     NexisDesign.configure(this)
                 }
+                addActionRow(content, "Reset dock appearance", "Restore frosted glass and default opacity") {
+                    settings.setDockStyle(0)
+                    settings.setDockOpacity(82)
+                    applyThemeRefresh()
+                }
 
                 addSection(content, "APP DRAWER")
                 addSlider(content, "Drawer background opacity", 40, 100, settings.getDrawerOpacity()) {
                     settings.setDrawerOpacity(it)
                     NexisDesign.configure(this)
+                }
+                addActionRow(content, "Reset drawer appearance", "Restore default background opacity") {
+                    settings.setDrawerOpacity(86)
+                    applyThemeRefresh()
+                }
+                addActionRow(content, "Reset entire theme", "Restore the default Titanium setup") {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Reset entire theme?")
+                        .setMessage("This restores the default Titanium colors, interface, home background, dock, and drawer appearance.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Reset") { _, _ -> resetEntireTheme() }
+                        .showNexis()
                 }
 
                 addComingSoonCard(
@@ -520,6 +552,149 @@ class SettingsActivity : Activity() {
             .translationY(0f)
             .setDuration(NexisMotion.duration(180L, NexisMotion.Component.SETTINGS))
             .start()
+    }
+
+
+    private fun currentThemeSnapshot(): org.json.JSONObject {
+        val colors = org.json.JSONObject()
+        mapOf(
+            "background" to NexisDesign.backgroundColor, "surface" to NexisDesign.surfaceColor,
+            "elevated" to NexisDesign.elevatedSurfaceColor, "accent" to NexisDesign.accentColor,
+            "button" to NexisDesign.buttonColor, "text" to NexisDesign.textColor,
+            "muted" to NexisDesign.mutedTextColor, "divider" to NexisDesign.dividerColor,
+            "danger" to NexisDesign.dangerColor, "section" to NexisDesign.sectionTextColor,
+            "selected" to NexisDesign.selectedColor, "handle" to NexisDesign.handleColor
+        ).forEach { (key, value) -> colors.put(key, String.format("#%08X", value)) }
+        return org.json.JSONObject().apply {
+            put("mode", settings.getThemeMode()); put("accentPreset", settings.getAccentPreset())
+            put("radius", settings.getInterfaceRadiusScale()); put("cornerStyle", settings.getInterfaceCornerStyle())
+            put("homeBackground", settings.getHomeBackgroundStyle()); put("dockStyle", settings.getDockStyle())
+            put("dockOpacity", settings.getDockOpacity()); put("drawerOpacity", settings.getDrawerOpacity())
+            put("customEnabled", settings.isCustomThemeEnabled()); put("colors", colors)
+        }
+    }
+
+    private fun promptSaveTheme(duplicate: org.json.JSONObject? = null) {
+        val input = EditText(this).apply {
+            setSingleLine(true); hint = "Theme name"
+            setText(if (duplicate == null) "" else "Copy of " + duplicate.optString("name", "My theme"))
+            NexisDesign.styleInput(this@SettingsActivity, this)
+        }
+        val wrap = LinearLayout(this).apply {
+            setPadding(dp(20), dp(8), dp(20), 0); addView(input)
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(if (duplicate == null) "Save theme" else "Duplicate theme")
+            .setView(wrap).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            NexisDesign.styleDialog(this, dialog)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = input.text.toString().trim()
+                if (name.isBlank()) { input.error = "Enter a theme name"; return@setOnClickListener }
+                val library = try { org.json.JSONArray(settings.getSavedThemeLibrary()) } catch (_: Exception) { org.json.JSONArray() }
+                if ((0 until library.length()).any { library.optJSONObject(it)?.optString("name")?.equals(name, true) == true }) {
+                    input.error = "A theme with that name already exists"; return@setOnClickListener
+                }
+                val snapshot = duplicate?.optJSONObject("snapshot") ?: currentThemeSnapshot()
+                library.put(org.json.JSONObject().put("name", name).put("snapshot", org.json.JSONObject(snapshot.toString())))
+                settings.setSavedThemeLibrary(library.toString())
+                dialog.dismiss(); showCategory("Theme Studio")
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showSavedThemes() {
+        val library = try { org.json.JSONArray(settings.getSavedThemeLibrary()) } catch (_: Exception) { org.json.JSONArray() }
+        if (library.length() == 0) {
+            android.app.AlertDialog.Builder(this).setTitle("Your themes")
+                .setMessage("You haven't saved any themes yet. Save your current setup to build your own theme library.")
+                .setPositiveButton("Got it", null).showNexis()
+            return
+        }
+        val names = Array(library.length()) { i -> library.optJSONObject(i)?.optString("name", "Untitled theme") ?: "Untitled theme" }
+        android.app.AlertDialog.Builder(this).setTitle("Your themes")
+            .setItems(names) { _, index -> showSavedThemeActions(index) }
+            .setNegativeButton("Close", null).showNexis()
+    }
+
+    private fun showSavedThemeActions(index: Int) {
+        val library = try { org.json.JSONArray(settings.getSavedThemeLibrary()) } catch (_: Exception) { org.json.JSONArray() }
+        val entry = library.optJSONObject(index) ?: return
+        val name = entry.optString("name", "Saved theme")
+        android.app.AlertDialog.Builder(this).setTitle(name)
+            .setItems(arrayOf("Apply", "Rename", "Duplicate", "Delete")) { _, choice ->
+                when (choice) {
+                    0 -> {
+                        applyThemeSnapshot(entry.optJSONObject("snapshot") ?: return@setItems)
+                        Toast.makeText(this, "Theme applied", Toast.LENGTH_SHORT).show()
+                    }
+                    1 -> renameSavedTheme(index, entry)
+                    2 -> promptSaveTheme(entry)
+                    3 -> android.app.AlertDialog.Builder(this).setTitle("Delete $name?")
+                        .setMessage("This saved theme will be removed from your library.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete") { _, _ ->
+                            val updated = org.json.JSONArray()
+                            for (i in 0 until library.length()) if (i != index) updated.put(library.getJSONObject(i))
+                            settings.setSavedThemeLibrary(updated.toString())
+                            showCategory("Theme Studio")
+                        }.showNexis()
+                }
+            }.setNegativeButton("Back") { _, _ -> showSavedThemes() }.showNexis()
+    }
+
+    private fun renameSavedTheme(index: Int, entry: org.json.JSONObject) {
+        val input = EditText(this).apply {
+            setSingleLine(true); setText(entry.optString("name")); NexisDesign.styleInput(this@SettingsActivity, this)
+        }
+        android.app.AlertDialog.Builder(this).setTitle("Rename theme").setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotBlank()) {
+                    val library = org.json.JSONArray(settings.getSavedThemeLibrary())
+                    entry.put("name", name); library.put(index, entry)
+                    settings.setSavedThemeLibrary(library.toString())
+                    showCategory("Theme Studio")
+                }
+            }.showNexis()
+    }
+
+    private fun applyThemeSnapshot(snapshot: org.json.JSONObject) {
+        settings.setThemeMode(snapshot.optInt("mode", 0))
+        settings.setAccentPreset(snapshot.optInt("accentPreset", 0))
+        settings.setThemePresetId("custom")
+        settings.setInterfaceRadiusScale(snapshot.optInt("radius", 100))
+        settings.setInterfaceCornerStyle(snapshot.optInt("cornerStyle", 1))
+        settings.setHomeBackgroundStyle(snapshot.optInt("homeBackground", 0))
+        settings.setDockStyle(snapshot.optInt("dockStyle", 0))
+        settings.setDockOpacity(snapshot.optInt("dockOpacity", 82))
+        settings.setDrawerOpacity(snapshot.optInt("drawerOpacity", 86))
+        settings.clearCustomThemeColors()
+        val colors = snapshot.optJSONObject("colors") ?: org.json.JSONObject()
+        listOf("background", "surface", "elevated", "accent", "button", "text", "muted", "divider", "danger", "section", "selected", "handle")
+            .forEach { key -> colors.optString(key, "").takeIf { it.isNotBlank() }?.let { settings.setCustomThemeColor(key, it) } }
+        settings.setCustomThemeEnabled(snapshot.optBoolean("customEnabled", true))
+        applyThemeRefresh()
+    }
+
+    private fun applyThemeRefresh() {
+        NexisDesign.configure(this)
+        NexisDesign.configureSystemBars(this)
+        settings.requestThemeRefresh()
+        buildSettings()
+    }
+
+    private fun resetEntireTheme() {
+        val titanium = themePresets.first { it.id == "titanium" }
+        settings.setThemeMode(titanium.mode); settings.setAccentPreset(titanium.accent)
+        settings.clearCustomThemeColors()
+        titanium.colors.forEach { (key, value) -> settings.setCustomThemeColor(key, value) }
+        settings.setCustomThemeEnabled(true); settings.setThemePresetId(titanium.id)
+        settings.setInterfaceCornerStyle(titanium.cornerStyle); settings.setInterfaceRadiusScale(titanium.radiusScale)
+        settings.setHomeBackgroundStyle(0); settings.setDockStyle(0); settings.setDockOpacity(82); settings.setDrawerOpacity(86)
+        applyThemeRefresh()
     }
 
     private fun addThemePresets(parent: LinearLayout) {

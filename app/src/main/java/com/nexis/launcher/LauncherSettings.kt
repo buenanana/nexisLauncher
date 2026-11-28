@@ -451,6 +451,24 @@ class LauncherSettings(context: Context) {
 
 // Customization engine
 
+
+    fun getSavedThemeLibrary(): String =
+        preferences.getString("saved_theme_library", "[]") ?: "[]"
+
+    fun setSavedThemeLibrary(value: String) {
+        preferences.edit().putString("saved_theme_library", value).apply()
+    }
+
+    fun requestThemeRefresh() {
+        preferences.edit().putBoolean("theme_refresh_pending", true).apply()
+    }
+
+    fun consumeThemeRefresh(): Boolean {
+        val pending = preferences.getBoolean("theme_refresh_pending", false)
+        if (pending) preferences.edit().remove("theme_refresh_pending").apply()
+        return pending
+    }
+
     fun getThemePresetId(): String = preferences.getString("theme_preset_id", "custom") ?: "custom"
     fun setThemePresetId(value: String) { preferences.edit().putString("theme_preset_id", value).apply() }
 

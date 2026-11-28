@@ -688,6 +688,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
 
+        if (settings.consumeThemeRefresh()) {
+            settings.setCurrentPage(currentPage)
+            recreate()
+            return
+        }
+
         if (refreshOnResume) {
             refreshOnResume = false
             // Keep the current home page when settings changes require a rebuild.
