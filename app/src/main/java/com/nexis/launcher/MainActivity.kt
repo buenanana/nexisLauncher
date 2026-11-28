@@ -748,7 +748,7 @@ class MainActivity : Activity() {
         val clock = TextClock(this).apply {
             format12Hour = "h:mm"
             format24Hour = "HH:mm"
-            textSize = 54f
+            textSize = settings.getHomeClockSize().toFloat()
             typeface = Typeface.create(
                 "sans-serif",
                 Typeface.NORMAL
@@ -761,6 +761,7 @@ class MainActivity : Activity() {
             format24Hour = "EEEE, MMMM d"
             textSize = 14f
             setTextColor(mutedColor)
+            visibility = if (settings.getHomeDateVisible()) View.VISIBLE else View.GONE
         }
 
         val clockArea = LinearLayout(this).apply {
@@ -1214,11 +1215,12 @@ class MainActivity : Activity() {
                     folderItem.addView(preview, LinearLayout.LayoutParams(dp(56), dp(56)))
                     val folderLabel = TextView(this).apply {
                         text = settings.getFolderName(folderId)
-                        textSize = 10f
+                        textSize = settings.getHomeLabelSize().toFloat()
                         setTextColor(textColor)
                         gravity = Gravity.CENTER
                         maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
+                        visibility = if (settings.getHomeLabelsVisible()) View.VISIBLE else View.GONE
                     }
                     folderItem.addView(folderLabel)
                     if (editPanelOpen) startEditWiggle(folderItem, index)
@@ -1275,17 +1277,21 @@ class MainActivity : Activity() {
                     if (editPanelOpen) startEditWiggle(item, index)
                     item.addView(
                         createAppIcon(info),
-                        LinearLayout.LayoutParams(dp(56), dp(56))
+                        LinearLayout.LayoutParams(
+                            dp(settings.getHomeIconSize()),
+                            dp(settings.getHomeIconSize())
+                        )
                     )
 
                     val label = TextView(this).apply {
                         text = appLabel(info)
-                        textSize = 10f
+                        textSize = settings.getHomeLabelSize().toFloat()
                         setTextColor(textColor)
                         gravity = Gravity.CENTER
                         maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
-                        setPadding(0, dp(5), 0, 0)
+                        visibility = if (settings.getHomeLabelsVisible()) View.VISIBLE else View.GONE
+                        setPadding(0, dp(settings.getHomeLabelSpacing()), 0, 0)
                     }
                     item.addView(label)
 
@@ -1468,7 +1474,8 @@ class MainActivity : Activity() {
             ).apply {
                 width = 0
                 height = 0
-                setMargins(dp(3), dp(3), dp(3), dp(3))
+                val itemSpacing = dp(settings.getHomeItemSpacing())
+                setMargins(itemSpacing, itemSpacing, itemSpacing, itemSpacing)
             }
             grid.addView(cell, params)
         }

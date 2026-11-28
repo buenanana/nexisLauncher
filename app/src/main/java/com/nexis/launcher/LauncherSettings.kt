@@ -135,6 +135,28 @@ class LauncherSettings(context: Context) {
             .apply()
     }
 
+    // Home Screen Studio
+    fun getHomeIconSize(): Int = preferences.getInt("home_icon_size", 56).coerceIn(28, 84)
+    fun setHomeIconSize(value: Int) { preferences.edit().putInt("home_icon_size", value.coerceIn(28, 84)).apply() }
+
+    fun getHomeLabelsVisible(): Boolean = preferences.getBoolean("home_labels_visible", true)
+    fun setHomeLabelsVisible(value: Boolean) { preferences.edit().putBoolean("home_labels_visible", value).apply() }
+
+    fun getHomeLabelSize(): Int = preferences.getInt("home_label_size", 10).coerceIn(8, 16)
+    fun setHomeLabelSize(value: Int) { preferences.edit().putInt("home_label_size", value.coerceIn(8, 16)).apply() }
+
+    fun getHomeLabelSpacing(): Int = preferences.getInt("home_label_spacing", 5).coerceIn(0, 12)
+    fun setHomeLabelSpacing(value: Int) { preferences.edit().putInt("home_label_spacing", value.coerceIn(0, 12)).apply() }
+
+    fun getHomeItemSpacing(): Int = preferences.getInt("home_item_spacing", 3).coerceIn(0, 12)
+    fun setHomeItemSpacing(value: Int) { preferences.edit().putInt("home_item_spacing", value.coerceIn(0, 12)).apply() }
+
+    fun getHomeClockSize(): Int = preferences.getInt("home_clock_size", 54).coerceIn(32, 72)
+    fun setHomeClockSize(value: Int) { preferences.edit().putInt("home_clock_size", value.coerceIn(32, 72)).apply() }
+
+    fun getHomeDateVisible(): Boolean = preferences.getBoolean("home_date_visible", true)
+    fun setHomeDateVisible(value: Boolean) { preferences.edit().putBoolean("home_date_visible", value).apply() }
+
     fun addHomeShortcut(page: Int, packageName: String): Boolean {
         val capacity = getHomeGridColumns() * getHomeGridRows()
         val slots = getHomeShortcutGrid(page, capacity)

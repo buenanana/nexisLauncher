@@ -222,8 +222,15 @@ class SettingsActivity : Activity() {
             }
             "Home" -> {
                 addPageHeading("Home Screen Studio", "Customize your home screen layout and page behavior")
+                addSection(content, "CLOCK & DATE")
                 addSwitch(content, "Show clock and date", settings.getClockVisible()) {
                     settings.setClockVisible(it)
+                }
+                addSlider(content, "Clock text size", 32, 72, settings.getHomeClockSize(), 1) {
+                    settings.setHomeClockSize(it)
+                }
+                addSwitch(content, "Show date", settings.getHomeDateVisible()) {
+                    settings.setHomeDateVisible(it)
                 }
                 addSection(content, "HOME SCREEN GRID")
                 addSlider(content, "Grid columns", 2, 8, settings.getHomeGridColumns()) {
@@ -231,6 +238,23 @@ class SettingsActivity : Activity() {
                 }
                 addSlider(content, "Grid rows", 2, 8, settings.getHomeGridRows()) {
                     settings.setHomeGridRows(it)
+                }
+                addSection(content, "APP ICONS")
+                addSlider(content, "Icon size", 28, 84, settings.getHomeIconSize(), 2) {
+                    settings.setHomeIconSize(it)
+                }
+                addSwitch(content, "Show app labels", settings.getHomeLabelsVisible()) {
+                    settings.setHomeLabelsVisible(it)
+                }
+                addSlider(content, "Label text size", 8, 16, settings.getHomeLabelSize(), 1) {
+                    settings.setHomeLabelSize(it)
+                }
+                addSection(content, "SPACING")
+                addSlider(content, "Icon and label spacing", 0, 12, settings.getHomeLabelSpacing(), 1) {
+                    settings.setHomeLabelSpacing(it)
+                }
+                addSlider(content, "Grid item spacing", 0, 12, settings.getHomeItemSpacing(), 1) {
+                    settings.setHomeItemSpacing(it)
                 }
                 addSection(content, "PAGE GESTURES")
                 addSlider(content, "Page swipe sensitivity", 1, 100, settings.getHomePageSensitivity(), 1) {
