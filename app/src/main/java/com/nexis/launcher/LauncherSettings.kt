@@ -218,6 +218,9 @@ class LauncherSettings(context: Context) {
             .apply()
     }
 
+    fun hasCustomDock(): Boolean =
+        preferences.getBoolean("dock_customized", false)
+
     fun getDockPackages(): List<String> {
         return try {
             val array = org.json.JSONArray(preferences.getString("dock_packages", "[]"))
@@ -226,7 +229,10 @@ class LauncherSettings(context: Context) {
     }
 
     fun setDockPackages(packages: List<String>) {
-        preferences.edit().putString("dock_packages", org.json.JSONArray(packages.distinct().take(getDockIconCount())).toString()).apply()
+        preferences.edit()
+            .putBoolean("dock_customized", true)
+            .putString("dock_packages", org.json.JSONArray(packages.distinct().take(getDockIconCount())).toString())
+            .apply()
     }
     fun getDockIconCount(): Int = preferences.getInt("dock_icon_count", 6).coerceIn(2, 12)
     fun setDockIconCount(count: Int) {

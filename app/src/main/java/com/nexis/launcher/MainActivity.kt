@@ -449,6 +449,11 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     launchApp(info)
                 }
+                setOnLongClickListener {
+                    val packageName = info.activityInfo.packageName
+                    val clip = ClipData.newPlainText("nexis-dock-app", packageName)
+                    startDragAndDrop(clip, View.DragShadowBuilder(this), packageName, 0)
+                }
             }
 
             val icon = createAppIcon(info)
@@ -487,6 +492,50 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
+        dock.setOnDragListener { view, event ->
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> {
+                    val description = event.clipDescription
+                    description != null && description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
+                }
+                android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                    view.alpha = 0.78f
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_EXITED -> {
+                    view.alpha = 1f
+                    true
+                }
+                android.view.DragEvent.ACTION_DROP -> {
+                    val packageName = event.clipData?.getItemAt(0)?.text?.toString().orEmpty()
+                    val installed = apps.any { it.activityInfo.packageName == packageName }
+                    if (installed) {
+                        val dockPackages = if (settings.hasCustomDock()) {
+                            settings.getDockPackages().toMutableList()
+                        } else {
+                            findDockApps().map { it.activityInfo.packageName }.toMutableList()
+                        }
+                        when {
+                            dockPackages.contains(packageName) -> Unit
+                            dockPackages.size >= settings.getDockIconCount() -> {
+                                Toast.makeText(this, "The dock is full. Increase its app limit in Settings.", Toast.LENGTH_SHORT).show()
+                            }
+                            else -> {
+                                dockPackages.add(packageName)
+                                settings.setDockPackages(dockPackages)
+                                recreate()
+                            }
+                        }
+                    }
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    view.alpha = 1f
+                    true
+                }
+                else -> true
+            }
+        }
 
         home.addView(clockArea)
 
@@ -512,11 +561,10 @@ class MainActivity : Activity() {
 
     private fun findDockApps(): List<ResolveInfo> {
         val configured = settings.getDockPackages()
-        if (configured.isNotEmpty()) {
-            val selected = configured.mapNotNull { packageName ->
+        if (settings.hasCustomDock()) {
+            return configured.mapNotNull { packageName ->
                 apps.firstOrNull { it.activityInfo.packageName == packageName }
             }
-            if (selected.isNotEmpty()) return selected
         }
 
         val preferred = listOf(
@@ -911,8 +959,14 @@ class MainActivity : Activity() {
                 android.view.DragEvent.ACTION_DROP -> {
                     val packageName = event.clipData
                         .getItemAt(0).text?.toString().orEmpty()
-                    settings.removeHomeShortcut(currentPage, packageName)
-                    updatePage()
+                    val dockPackages = settings.getDockPackages().toMutableList()
+                    if (dockPackages.remove(packageName)) {
+                        settings.setDockPackages(dockPackages)
+                        recreate()
+                    } else {
+                        settings.removeHomeShortcut(currentPage, packageName)
+                        updatePage()
+                    }
                     true
                 }
                 else -> true
@@ -1700,7 +1754,7 @@ class MainActivity : Activity() {
 
     private fun showDockManager() {
         val installed = apps
-        val current = settings.getDockPackages().ifEmpty { findDockApps().map { it.activityInfo.packageName } }.toMutableList()
+        val current = (if (settings.hasCustomDock()) settings.getDockPackages() else findDockApps().map { it.activityInfo.packageName }).toMutableList()
         val labels = installed.map { it.loadLabel(packageManager).toString() }.toTypedArray()
         val checked = BooleanArray(installed.size) { current.contains(installed[it].activityInfo.packageName) }
         AlertDialog.Builder(this)
