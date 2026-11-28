@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.os.Bundle
 import android.content.Context
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.graphics.Color
@@ -52,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var editOverlay: FrameLayout
     private lateinit var pageContainer: HomeSwipeLayout
     private lateinit var pageIndicator: TextView
+    private val dockRemoveButtons = mutableListOf<View>()
     private lateinit var appGrid: GridLayout
     private lateinit var search: EditText
     private lateinit var emptyMessage: TextView
@@ -431,6 +433,7 @@ class MainActivity : Activity() {
             }
         }
 
+        dockRemoveButtons.clear()
         val dockGrid = GridLayout(this).apply {
             columnCount = dockColumns
             rowCount = dockRows
@@ -486,7 +489,37 @@ class MainActivity : Activity() {
                 height = dp(dockCellHeight)
                 setMargins(dp(2), dp(1), dp(2), dp(1))
             }
-            dockGrid.addView(item, cell)
+            val dockItem = FrameLayout(this)
+            dockItem.addView(item, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+            val removeButton = TextView(this).apply {
+                text = "×"
+                textSize = 17f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = rounded(Color.argb(225, 150, 45, 55), 20)
+                visibility = View.GONE
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    val updated = if (settings.hasCustomDock()) {
+                        settings.getDockPackages().toMutableList()
+                    } else {
+                        findDockApps().map { it.activityInfo.packageName }.toMutableList()
+                    }
+                    updated.remove(info.activityInfo.packageName)
+                    settings.setDockPackages(updated)
+                    recreate()
+                }
+            }
+            dockRemoveButtons.add(removeButton)
+            dockItem.addView(removeButton, FrameLayout.LayoutParams(
+                dp(25), dp(25), Gravity.TOP or Gravity.END
+            ))
+            dockGrid.addView(dockItem, cell)
         }
         dock.addView(dockGrid, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1143,11 +1176,18 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun updateDockEditControls() {
+        dockRemoveButtons.forEach { button ->
+            button.visibility = if (editPanelOpen) View.VISIBLE else View.GONE
+        }
+    }
+
     private fun showEditPanel() {
         if (drawerOpen || editPanelOpen) return
 
         editPanelOpen = true
         updatePage()
+        updateDockEditControls()
         editOverlay.visibility = View.VISIBLE
         editOverlay.alpha = 0f
 
@@ -1163,6 +1203,7 @@ class MainActivity : Activity() {
 
         editPanelOpen = false
         updatePage()
+        updateDockEditControls()
 
         editOverlay.animate()
             .alpha(0f)
