@@ -118,7 +118,7 @@ class LauncherSettings(context: Context) {
     }
 
     fun addHomeShortcut(page: Int, packageName: String): Boolean {
-        val capacity = 64
+        val capacity = getHomeGridColumns() * getHomeGridRows()
         val slots = getHomeShortcutGrid(page, capacity)
         if (slots.contains(packageName)) return false
         val empty = slots.indexOfFirst { it.isBlank() }

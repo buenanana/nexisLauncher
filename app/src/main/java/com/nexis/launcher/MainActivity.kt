@@ -525,7 +525,7 @@ class MainActivity : Activity() {
         val columns = settings.getHomeGridColumns()
         val rows = settings.getHomeGridRows()
         val capacity = columns * rows
-        val slots = settings.getHomeShortcutGrid(currentPage, capacity)
+        val slots = settings.getHomeShortcutGrid(currentPage, 64)
 
         val grid = GridLayout(this).apply {
             columnCount = columns
@@ -628,7 +628,7 @@ class MainActivity : Activity() {
                             settings.setHomeShortcutGrid(
                                 currentPage,
                                 slots,
-                                capacity
+                                64
                             )
                             updatePage()
                         }
@@ -702,7 +702,7 @@ class MainActivity : Activity() {
             }
         )
 
-        if (slots.none { it.isNotBlank() }) {
+        if (slots.take(capacity).none { it.isNotBlank() }) {
             val empty = TextView(this).apply {
                 text = "Long-press an app in the drawer\\nto add it here"
                 textSize = 12f
