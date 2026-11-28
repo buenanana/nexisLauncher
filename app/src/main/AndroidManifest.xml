@@ -17,7 +17,8 @@
 
     <application
         android:label="nexis Launcher"
-        android:icon="@drawable/nexis_icon"
+        android:icon="@mipmap/nexis_icon"
+        android:roundIcon="@mipmap/nexis_icon"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="false">
 
