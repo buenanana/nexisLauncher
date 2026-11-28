@@ -1,6 +1,7 @@
 package com.nexis.launcher
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.content.Context
 import android.content.Intent
@@ -33,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
     private lateinit var drawer: FrameLayout
+    private lateinit var editOverlay: FrameLayout
     private lateinit var pageContainer: HomeSwipeLayout
     private lateinit var pageIndicator: TextView
     private lateinit var appGrid: GridLayout
@@ -45,6 +47,7 @@ class MainActivity : Activity() {
         get() = settings.getPageCount()
 
     private var drawerOpen = false
+    private var editPanelOpen = false
     private var navigatingPage = false
     private var refreshOnResume = false
 
@@ -114,6 +117,8 @@ class MainActivity : Activity() {
 
         drawer.visibility = View.GONE
 
+        buildEditPanel()
+
         setContentView(root)
         updatePage()
     }
@@ -131,6 +136,7 @@ class MainActivity : Activity() {
 
     private fun openSettings() {
         refreshOnResume = true
+
         startActivity(
             Intent(this, SettingsActivity::class.java)
         )
@@ -165,6 +171,7 @@ class MainActivity : Activity() {
 
         val clockArea = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+
             addView(clock)
             addView(date)
 
@@ -185,12 +192,27 @@ class MainActivity : Activity() {
 
         pageContainer.setBackgroundColor(Color.TRANSPARENT)
 
+        // Long-press home screen to open edit panel
+
+        pageContainer.isLongClickable = true
+
+        pageContainer.setOnLongClickListener {
+            showEditPanel()
+            true
+        }
+
         pageIndicator = TextView(this).apply {
             textSize = 13f
             gravity = Gravity.CENTER
             setTextColor(mutedColor)
             setPadding(0, dp(10), 0, dp(12))
         }
+
+        // DOCK
+
+        val dockIconSize = (
+            settings.getIconSize() * 0.63f
+        ).toInt().coerceIn(28, 56)
 
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -200,6 +222,7 @@ class MainActivity : Activity() {
         }
 
         findDockApps().forEach { info ->
+
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -219,7 +242,10 @@ class MainActivity : Activity() {
 
             item.addView(
                 icon,
-                LinearLayout.LayoutParams(dp(38), dp(38))
+                LinearLayout.LayoutParams(
+                    dp(dockIconSize),
+                    dp(dockIconSize)
+                )
             )
 
             val label = TextView(this).apply {
@@ -235,7 +261,11 @@ class MainActivity : Activity() {
 
             dock.addView(
                 item,
-                LinearLayout.LayoutParams(0, dp(58), 1f)
+                LinearLayout.LayoutParams(
+                    0,
+                    dp(dockIconSize + 30),
+                    1f
+                )
             )
         }
 
@@ -256,7 +286,7 @@ class MainActivity : Activity() {
             dock,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(78)
+                dp(dockIconSize + 50)
             )
         )
     }
@@ -292,9 +322,10 @@ class MainActivity : Activity() {
     // HOME PAGE NAVIGATION
 
     private fun changePage(direction: Int) {
-        if (navigatingPage || drawerOpen) return
+        if (navigatingPage || drawerOpen || editPanelOpen) return
 
         val nextPage = currentPage + direction
+
         if (nextPage !in 0 until totalPages) return
 
         navigatingPage = true
@@ -363,6 +394,232 @@ class MainActivity : Activity() {
             "○  ".repeat(currentPage) +
             "●  " +
             "○  ".repeat(totalPages - currentPage - 1)
+    }
+
+    // HOME SCREEN EDIT PANEL
+
+    private fun buildEditPanel() {
+        editOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            visibility = View.GONE
+
+            setOnClickListener {
+                closeEditPanel()
+            }
+        }
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(
+                Color.rgb(35, 39, 47),
+                26
+            )
+            setPadding(dp(18), dp(18), dp(18), dp(22))
+            isClickable = true
+            isFocusable = true
+        }
+
+        val title = TextView(this).apply {
+            text = "Customize Nexis"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(textColor)
+            gravity = Gravity.CENTER
+        }
+
+        panel.addView(
+            title,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(42)
+            )
+        )
+
+        val options = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        addEditOption(
+            options,
+            "▧",
+            "Wallpaper"
+        ) {
+            closeEditPanel()
+
+            Toast.makeText(
+                this,
+                "Wallpaper customization is coming soon",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        addEditOption(
+            options,
+            "▦",
+            "Widgets"
+        ) {
+            closeEditPanel()
+
+            Toast.makeText(
+                this,
+                "Widget support is coming soon",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        addEditOption(
+            options,
+            "⚙",
+            "Settings"
+        ) {
+            closeEditPanel()
+            openSettings()
+        }
+
+        addEditOption(
+            options,
+            "▤",
+            "Home screen"
+        ) {
+            closeEditPanel()
+            openSettings()
+        }
+
+        panel.addView(
+            options,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(100)
+            )
+        )
+
+        val closeButton = TextView(this).apply {
+            text = "Done"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            background = rounded(panelColor, 14)
+            isClickable = true
+            isFocusable = true
+
+            setOnClickListener {
+                closeEditPanel()
+            }
+        }
+
+        panel.addView(
+            closeButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(44)
+            )
+        )
+
+        val panelParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        ).apply {
+            setMargins(
+                dp(14),
+                0,
+                dp(14),
+                dp(18)
+            )
+        }
+
+        editOverlay.addView(panel, panelParams)
+
+        root.addView(
+            editOverlay,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
+
+    private fun addEditOption(
+        parent: LinearLayout,
+        symbol: String,
+        label: String,
+        action: () -> Unit
+    ) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(3), dp(5), dp(3), dp(5))
+
+            setOnClickListener {
+                action()
+            }
+        }
+
+        val icon = TextView(this).apply {
+            text = symbol
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+        }
+
+        item.addView(
+            icon,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48)
+            )
+        )
+
+        val name = TextView(this).apply {
+            text = label
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(mutedColor)
+            maxLines = 1
+        }
+
+        item.addView(name)
+
+        parent.addView(
+            item,
+            LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                1f
+            )
+        )
+    }
+
+    private fun showEditPanel() {
+        if (drawerOpen || editPanelOpen) return
+
+        editPanelOpen = true
+        editOverlay.visibility = View.VISIBLE
+        editOverlay.alpha = 0f
+
+        editOverlay.animate()
+            .alpha(1f)
+            .setDuration(160)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
+    private fun closeEditPanel() {
+        if (!editPanelOpen) return
+
+        editPanelOpen = false
+
+        editOverlay.animate()
+            .alpha(0f)
+            .setDuration(130)
+            .withEndAction {
+                editOverlay.visibility = View.GONE
+                editOverlay.alpha = 1f
+            }
+            .start()
     }
 
     // APP DRAWER
@@ -612,6 +869,30 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     launchApp(info)
                 }
+
+                // Long-press to hide an application
+
+                setOnLongClickListener {
+                    val appName = info.loadLabel(
+                        packageManager
+                    ).toString()
+
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(appName)
+                        .setMessage(
+                            "Hide this application from the Nexis app drawer?"
+                        )
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Hide") { _, _ ->
+                            settings.hideApp(
+                                info.activityInfo.packageName
+                            )
+                            recreate()
+                        }
+                        .show()
+
+                    true
+                }
             }
 
             val iconSize = dp(settings.getIconSize())
@@ -623,7 +904,10 @@ class MainActivity : Activity() {
 
             item.addView(
                 icon,
-                LinearLayout.LayoutParams(iconSize, iconSize)
+                LinearLayout.LayoutParams(
+                    iconSize,
+                    iconSize
+                )
             )
 
             val name = TextView(this).apply {
@@ -640,7 +924,7 @@ class MainActivity : Activity() {
 
             val params = GridLayout.LayoutParams().apply {
                 width = 0
-                height = dp(88)
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
                 columnSpec = GridLayout.spec(
                     GridLayout.UNDEFINED,
                     1f
@@ -674,7 +958,7 @@ class MainActivity : Activity() {
     // DRAWER ANIMATIONS
 
     private fun showDrawer() {
-        if (drawerOpen) return
+        if (drawerOpen || editPanelOpen) return
 
         drawerOpen = true
 
@@ -733,10 +1017,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
-        if (drawerOpen) {
-            closeDrawer()
-        } else {
-            super.onBackPressed()
+        when {
+            editPanelOpen -> closeEditPanel()
+            drawerOpen -> closeDrawer()
+            else -> super.onBackPressed()
         }
     }
 
