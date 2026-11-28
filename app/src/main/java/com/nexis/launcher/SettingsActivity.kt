@@ -1,4 +1,3 @@
-
 package com.nexis.launcher
 
 import android.app.Activity
@@ -99,19 +98,10 @@ class SettingsActivity : Activity() {
             "Icon size",
             24,
             96,
-            settings.getIconSize()
+            settings.getIconSize(),
+            step = 4
         ) { value ->
             settings.setIconSize(value)
-        }
-
-        addSlider(
-            content,
-            "Grid columns",
-            3,
-            8,
-            settings.getGridColumns()
-        ) { value ->
-            settings.setGridColumns(value)
         }
 
         // HIDDEN APPS
@@ -186,70 +176,77 @@ class SettingsActivity : Activity() {
         )
     }
 
-    private fun addSlider(
-        parent: LinearLayout,
-        label: String,
-        minimum: Int,
-        maximum: Int,
-        initialValue: Int,
-        onChanged: (Int) -> Unit
-    ): TextView {
+    
+private fun addSlider(
+    parent: LinearLayout,
+    label: String,
+    minimum: Int,
+    maximum: Int,
+    initialValue: Int,
+    step: Int = 1,
+    onChanged: (Int) -> Unit
+): TextView {
 
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(13), 0, dp(13))
-        }
-
-        val valueLabel = TextView(this).apply {
-            textSize = 14f
-            setTextColor(textColor)
-        }
-
-        val slider = SeekBar(this).apply {
-            max = maximum - minimum
-            progress = (initialValue - minimum)
-                .coerceIn(0, maximum - minimum)
-        }
-
-        fun updateLabel(value: Int) {
-            valueLabel.text = "$label: $value"
-        }
-
-        updateLabel(initialValue)
-
-        slider.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-
-                override fun onProgressChanged(
-                    seekBar: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean
-                ) {
-                    val value = minimum + progress
-                    updateLabel(value)
-
-                    if (fromUser) {
-                        onChanged(value)
-                    }
-                }
-
-                override fun onStartTrackingTouch(
-                    seekBar: SeekBar?
-                ) {}
-
-                override fun onStopTrackingTouch(
-                    seekBar: SeekBar?
-                ) {}
-            }
-        )
-
-        container.addView(valueLabel)
-        container.addView(slider)
-
-        parent.addView(container)
-
-        return valueLabel
+    val container = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dp(13), 0, dp(13))
     }
+
+    val valueLabel = TextView(this).apply {
+        textSize = 14f
+        setTextColor(textColor)
+    }
+
+    val safeStep = step.coerceAtLeast(1)
+    val steps = (maximum - minimum) / safeStep
+
+    val slider = SeekBar(this).apply {
+        max = steps
+        progress = ((initialValue - minimum) / safeStep)
+            .coerceIn(0, steps)
+    }
+
+    fun updateLabel(value: Int) {
+        valueLabel.text = "$label: $value"
+    }
+
+    updateLabel(
+        minimum + slider.progress * safeStep
+    )
+
+    slider.setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+
+            override fun onProgressChanged(
+                seekBar: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
+            ) {
+                val value = minimum + progress * safeStep
+                updateLabel(value)
+
+                if (fromUser) {
+                    onChanged(value)
+                }
+            }
+
+            override fun onStartTrackingTouch(
+                seekBar: SeekBar?
+            ) {}
+
+            override fun onStopTrackingTouch(
+                seekBar: SeekBar?
+            ) {}
+        }
+    )
+
+    container.addView(valueLabel)
+    container.addView(slider)
+    parent.addView(container)
+
+    return valueLabel
+}
+
 
     private fun addSwitch(
         parent: LinearLayout,
