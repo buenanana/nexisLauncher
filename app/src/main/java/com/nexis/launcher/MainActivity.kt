@@ -921,31 +921,6 @@ class MainActivity : Activity() {
             isClickable = false
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = rounded(Color.argb(225, 35, 39, 47), 18)
-            setPadding(dp(18), dp(12), dp(18), dp(12))
-        }
-
-        val title = TextView(this).apply {
-            text = "Editing home screen"
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(textColor)
-            gravity = Gravity.CENTER
-        }
-        header.addView(title)
-
-        val headerParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP
-        ).apply {
-            setMargins(dp(18), dp(28), dp(18), 0)
-        }
-        editOverlay.addView(header, headerParams)
-
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(Color.argb(238, 35, 39, 47), 24)
@@ -1544,7 +1519,7 @@ class MainActivity : Activity() {
                         elevation = dp(6).toFloat()
                     }
                     val handleParams = when (edge) {
-                        "left", "right" -> FrameLayout.LayoutParams(dp(24), dp(48), handleGravity)
+                        "left", "right" -> FrameLayout.LayoutParams(dp(32), dp(64), handleGravity)
                         else -> FrameLayout.LayoutParams(dp(48), dp(24), handleGravity)
                     }
                     wrapper.addView(handle, handleParams)
@@ -2190,6 +2165,9 @@ class MainActivity : Activity() {
         override fun onInterceptTouchEvent(
             event: MotionEvent
         ): Boolean {
+            // While editing, let widget move/resize handles receive horizontal gestures.
+            if (editPanelOpen) return false
+
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.x
