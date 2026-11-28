@@ -90,10 +90,9 @@ object IconShapeMask {
                 foreground.bounds = boundsRect
                 background.draw(canvas)
 
-                // Adaptive icon artwork is designed with a generous safe-zone
-                // margin. Enlarge only its foreground so it visually matches
-                // the apparent size of legacy launcher icons.
-                val foregroundScale = 1.18f
+                // Adaptive icon artwork has a generous safe-zone margin.
+                // Enlarge only its foreground to better match legacy icons.
+                val foregroundScale = 1.22f
                 val insetX = (boundsRect.width() * (foregroundScale - 1f) / 2f).toInt()
                 val insetY = (boundsRect.height() * (foregroundScale - 1f) / 2f).toInt()
                 foreground.bounds = Rect(
