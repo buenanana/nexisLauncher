@@ -70,31 +70,50 @@ class LauncherSettings(context: Context) {
             ?: return emptyList()
         return try {
             val array = org.json.JSONArray(stored)
-            (0 until array.length()).map { array.getString(it) }
+            (0 until array.length()).map { array.getString(it) }.filter { it.isNotBlank() }
         } catch (_: Exception) {
             emptyList()
         }
     }
 
-    fun addHomeShortcut(page: Int, packageName: String): Boolean {
-        val shortcuts = getHomeShortcuts(page).toMutableList()
-        if (shortcuts.contains(packageName)) return false
-        shortcuts.add(packageName)
+    fun getHomeShortcutGrid(page: Int, capacity: Int): MutableList<String> {
+        val stored = preferences.getString("home_shortcuts_$page", null)
+        val slots = try {
+            if (stored == null) getHomeShortcuts(page).toMutableList()
+            else {
+                val array = org.json.JSONArray(stored)
+                (0 until array.length()).map { array.getString(it) }.toMutableList()
+            }
+        } catch (_: Exception) {
+            getHomeShortcuts(page).toMutableList()
+        }
+        while (slots.size < capacity) slots.add("")
+        return slots.take(capacity).toMutableList()
+    }
+
+    fun setHomeShortcutGrid(page: Int, slots: List<String>, capacity: Int) {
         val array = org.json.JSONArray()
-        shortcuts.forEach { array.put(it) }
-        preferences.edit()
-            .putString("home_shortcuts_$page", array.toString())
-            .apply()
+        (0 until capacity).forEach { index -> array.put(slots.getOrElse(index) { "" }) }
+        preferences.edit().putString("home_shortcuts_$page", array.toString()).apply()
+    }
+
+    fun addHomeShortcut(page: Int, packageName: String): Boolean {
+        val slots = getHomeShortcutGrid(page, 20)
+        if (slots.contains(packageName)) return false
+        val empty = slots.indexOfFirst { it.isBlank() }
+        if (empty < 0) return false
+        slots[empty] = packageName
+        setHomeShortcutGrid(page, slots, 20)
         return true
     }
 
     fun removeHomeShortcut(page: Int, packageName: String) {
-        val shortcuts = getHomeShortcuts(page).filterNot { it == packageName }
-        val array = org.json.JSONArray()
-        shortcuts.forEach { array.put(it) }
-        preferences.edit()
-            .putString("home_shortcuts_$page", array.toString())
-            .apply()
+        val slots = getHomeShortcutGrid(page, 20)
+        val index = slots.indexOf(packageName)
+        if (index >= 0) {
+            slots[index] = ""
+            setHomeShortcutGrid(page, slots, 20)
+        }
     }
 
     // Appearance

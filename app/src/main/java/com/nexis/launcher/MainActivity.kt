@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
 import android.content.Context
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.graphics.Color
@@ -520,15 +521,120 @@ class MainActivity : Activity() {
 
     private fun updatePage() {
         pageContainer.removeAllViews()
-
-        val shortcuts = settings.getHomeShortcuts(currentPage)
+        val columns = 4
+        val rows = 5
+        val capacity = columns * rows
+        val slots = settings.getHomeShortcutGrid(currentPage, capacity)
         val grid = GridLayout(this).apply {
-            columnCount = 4
+            columnCount = columns
+            rowCount = rows
             useDefaultMargins = false
             setPadding(dp(2), dp(8), dp(2), dp(8))
         }
-
-        if (shortcuts.isEmpty()) {
+        val removeTarget = TextView(this).apply {
+            text = "Drop here to remove"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = rounded(Color.argb(220, 150, 45, 55), 18)
+            visibility = View.GONE
+        }
+        slots.forEachIndexed { index, packageName ->
+            if (packageName.isBlank()) return@forEachIndexed
+            val info = apps.firstOrNull { it.activityInfo.packageName == packageName }
+                ?: return@forEachIndexed
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { launchApp(info) }
+                setOnLongClickListener {
+                    val clip = ClipData.newPlainText("nexis-shortcut", packageName)
+                    startDragAndDrop(clip, View.DragShadowBuilder(this), packageName, 0)
+                }
+            }
+            item.addView(createAppIcon(info), LinearLayout.LayoutParams(dp(56), dp(56)))
+            val label = TextView(this).apply {
+                text = info.loadLabel(packageManager).toString()
+                textSize = 10f
+                setTextColor(textColor)
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(5), 0, 0)
+            }
+            item.addView(label)
+            val params = GridLayout.LayoutParams(
+                GridLayout.spec(index / columns, 1f),
+                GridLayout.spec(index % columns, 1f)
+            ).apply {
+                width = 0
+                height = 0
+            }
+            grid.addView(item, params)
+        }
+        grid.setOnDragListener { _, event ->
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> {
+                    removeTarget.visibility = View.VISIBLE
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_LOCATION -> true
+                android.view.DragEvent.ACTION_DROP -> {
+                    val packageName = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                    val source = slots.indexOf(packageName)
+                    if (source >= 0) {
+                        val cellWidth = (grid.width.toFloat() / columns).coerceAtLeast(1f)
+                        val cellHeight = (grid.height.toFloat() / rows).coerceAtLeast(1f)
+                        val column = (event.x / cellWidth).toInt().coerceIn(0, columns - 1)
+                        val row = (event.y / cellHeight).toInt().coerceIn(0, rows - 1)
+                        val target = row * columns + column
+                        if (target != source) {
+                            if (slots[target].isBlank()) {
+                                slots[target] = packageName
+                                slots[source] = ""
+                            } else {
+                                slots.removeAt(source)
+                                slots.add(target.coerceIn(0, slots.size), packageName)
+                            }
+                            settings.setHomeShortcutGrid(currentPage, slots, capacity)
+                            updatePage()
+                        }
+                    }
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    removeTarget.visibility = View.GONE
+                    true
+                }
+                else -> true
+            }
+        }
+        removeTarget.setOnDragListener { _, event ->
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> true
+                android.view.DragEvent.ACTION_DROP -> {
+                    val packageName = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                    settings.removeHomeShortcut(currentPage, packageName)
+                    updatePage()
+                    true
+                }
+                else -> true
+            }
+        }
+        pageContainer.addView(grid, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        pageContainer.addView(removeTarget, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = dp(12) })
+        if (slots.none { it.isNotBlank() }) {
             val empty = TextView(this).apply {
                 text = "Long-press an app in the drawer\nto add it here"
                 textSize = 12f
@@ -536,82 +642,15 @@ class MainActivity : Activity() {
                 setTextColor(mutedColor)
                 gravity = Gravity.CENTER
                 isLongClickable = true
-                setOnLongClickListener {
-                    showEditPanel()
-                    true
-                }
+                setOnLongClickListener { showEditPanel(); true }
             }
-
-            pageContainer.addView(
-                empty,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-        } else {
-            shortcuts.forEach { packageName ->
-                val info = apps.firstOrNull {
-                    it.activityInfo.packageName == packageName
-                } ?: return@forEach
-
-                val item = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(4), dp(8), dp(4), dp(8))
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { launchApp(info) }
-                    setOnLongClickListener {
-                        AlertDialog.Builder(this@MainActivity)
-                            .setTitle(info.loadLabel(packageManager).toString())
-                            .setItems(arrayOf("Remove from home screen")) { _, _ ->
-                                settings.removeHomeShortcut(currentPage, packageName)
-                                updatePage()
-                            }
-                            .setNegativeButton("Cancel", null)
-                            .show()
-                        true
-                    }
-                }
-
-                item.addView(
-                    createAppIcon(info),
-                    LinearLayout.LayoutParams(dp(56), dp(56))
-                )
-
-                val label = TextView(this).apply {
-                    text = info.loadLabel(packageManager).toString()
-                    textSize = 10f
-                    setTextColor(textColor)
-                    gravity = Gravity.CENTER
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                    setPadding(0, dp(5), 0, 0)
-                }
-                item.addView(label)
-
-                val params = GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = ViewGroup.LayoutParams.WRAP_CONTENT
-                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                }
-                grid.addView(item, params)
-            }
-
-            pageContainer.addView(
-                grid,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP
-                )
-            )
+            pageContainer.addView(empty, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ))
         }
-
         pageIndicator.text =
-            "○  ".repeat(currentPage) +
-            "●  " +
+            "○  ".repeat(currentPage) + "●  " +
             "○  ".repeat(totalPages - currentPage - 1)
     }
 
