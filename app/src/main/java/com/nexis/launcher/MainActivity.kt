@@ -548,7 +548,7 @@ class MainActivity : Activity() {
             val packageName = slots[index]
             val cell = FrameLayout(this).apply {
                 setPadding(dp(3), dp(4), dp(3), dp(4))
-                background = rounded(Color.argb(18, 255, 255, 255), 12)
+                setBackgroundColor(Color.TRANSPARENT)
             }
 
             if (packageName.isNotBlank()) {
@@ -604,17 +604,11 @@ class MainActivity : Activity() {
                 when (event.action) {
                     android.view.DragEvent.ACTION_DRAG_STARTED -> true
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
-                        cell.background = rounded(
-                            Color.argb(55, 255, 255, 255),
-                            12
-                        )
+                        cell.setBackgroundColor(Color.TRANSPARENT)
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_EXITED -> {
-                        cell.background = rounded(
-                            Color.argb(18, 255, 255, 255),
-                            12
-                        )
+                        cell.setBackgroundColor(Color.TRANSPARENT)
                         true
                     }
                     android.view.DragEvent.ACTION_DROP -> {
