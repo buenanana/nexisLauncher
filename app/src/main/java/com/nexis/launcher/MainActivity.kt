@@ -154,7 +154,15 @@ class MainActivity : Activity() {
 
         return try {
             val wallpaper = WallpaperManager.getInstance(this).drawable
-                ?: return null
+                ?: run {
+                    android.util.Log.e("NexisBlur", "WallpaperManager returned a null drawable")
+                    Toast.makeText(
+                        this,
+                        "Nexis blur diagnostic: wallpaper drawable is null",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return null
+                }
             val metrics = resources.displayMetrics
             val width = (metrics.widthPixels / 4).coerceAtLeast(1)
             val height = (metrics.heightPixels / 4).coerceAtLeast(1)
@@ -187,7 +195,13 @@ class MainActivity : Activity() {
                 metrics.heightPixels,
                 true
             )
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            android.util.Log.e("NexisBlur", "Failed to create blurred wallpaper", error)
+            Toast.makeText(
+                this,
+                "Nexis blur diagnostic: ${error.javaClass.simpleName}: ${error.message ?: "no details"}",
+                Toast.LENGTH_LONG
+            ).show()
             null
         } finally {
             blur?.destroy()
