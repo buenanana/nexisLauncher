@@ -604,7 +604,10 @@ class MainActivity : Activity() {
                 when (event.action) {
                     android.view.DragEvent.ACTION_DRAG_STARTED -> true
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
-                        cell.setBackgroundColor(Color.TRANSPARENT)
+                        cell.background = rounded(
+                            Color.argb(55, 255, 255, 255),
+                            12
+                        )
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_EXITED -> {
@@ -629,10 +632,7 @@ class MainActivity : Activity() {
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                        cell.background = rounded(
-                            Color.argb(18, 255, 255, 255),
-                            12
-                        )
+                        cell.setBackgroundColor(Color.TRANSPARENT)
                         true
                     }
                     else -> true
