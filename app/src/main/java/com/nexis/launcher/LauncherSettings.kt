@@ -352,6 +352,18 @@ class LauncherSettings(context: Context) {
         preferences.edit().putInt("dock_icon_scale", scale.coerceIn(60, 110)).apply()
     }
 
+    // Icon appearance
+
+    fun getIconShape(): Int = preferences.getInt("icon_shape", 0).coerceIn(0, IconShapeMask.labels.lastIndex)
+    fun setIconShape(value: Int) {
+        preferences.edit().putInt("icon_shape", value.coerceIn(0, IconShapeMask.labels.lastIndex)).apply()
+    }
+
+    fun getInterfaceCornerStyle(): Int = preferences.getInt("interface_corner_style", 1).coerceIn(0, 2)
+    fun setInterfaceCornerStyle(value: Int) {
+        preferences.edit().putInt("interface_corner_style", value.coerceIn(0, 2)).apply()
+    }
+
     // Icon packs
 
     fun getSelectedIconPack(): String =

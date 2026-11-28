@@ -376,6 +376,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
             setPadding(0, 0, 0, 0)
+            IconShapeMask.apply(this, settings.getIconShape())
         }
     }
 
@@ -3138,6 +3139,7 @@ class MainActivity : Activity() {
             val icon = ImageView(this).apply {
                 setImageDrawable(appIcon(info))
                 scaleType = ImageView.ScaleType.FIT_CENTER
+                IconShapeMask.apply(this, settings.getIconShape())
             }
 
             item.addView(

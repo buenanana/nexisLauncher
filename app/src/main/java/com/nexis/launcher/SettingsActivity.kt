@@ -30,7 +30,7 @@ class SettingsActivity : Activity() {
         "App drawer",
         "Hidden apps",
         "Icons",
-        "Customization",
+        "Theme Studio",
         "Animation Studio"
     )
 
@@ -367,8 +367,8 @@ class SettingsActivity : Activity() {
                     showCategory("Animation Studio")
                 }
             }
-            "Customization" -> {
-                addPageHeading("Customization", "Shape the Nexis experience")
+            "Theme Studio" -> {
+                addPageHeading("Theme Studio", "Shape the Nexis experience")
                 addSection(content, "THEME")
                 addChoiceSetting(content, "Color theme",
                     listOf("Titanium Dark", "Midnight", "Light"),
@@ -381,6 +381,23 @@ class SettingsActivity : Activity() {
                     settings.getAccentPreset()) {
                     settings.setAccentPreset(it)
                     settings.setCustomThemeEnabled(false)
+                }
+
+                addSection(content, "ICON SHAPES")
+                addChoiceSetting(content, "App icon shape",
+                    IconShapeMask.labels,
+                    settings.getIconShape()) {
+                    settings.setIconShape(it)
+                    refreshOnResume = true
+                }
+                addIconShapePreview(content)
+
+                addSection(content, "INTERFACE")
+                addChoiceSetting(content, "Corner style",
+                    listOf("Compact", "Balanced", "Soft"),
+                    settings.getInterfaceCornerStyle()) {
+                    settings.setInterfaceCornerStyle(it)
+                    NexisDesign.configure(this)
                 }
 
                 addSection(content, "CUSTOM THEME")
@@ -474,6 +491,44 @@ class SettingsActivity : Activity() {
             .create()
         dialog.setOnShowListener { NexisDesign.styleDialog(this, dialog) }
         dialog.show()
+    }
+
+    private fun addIconShapePreview(parent: LinearLayout) {
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val iconDrawable = try {
+            packageManager.getApplicationIcon(packageName)
+        } catch (_: Exception) {
+            getDrawable(android.R.drawable.sym_def_app_icon)
+        }
+        IconShapeMask.labels.forEachIndexed { index, label ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(10), dp(8), dp(8))
+            }
+            val icon = ImageView(this).apply {
+                setImageDrawable(iconDrawable)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                IconShapeMask.apply(this, index)
+            }
+            item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+            item.addView(NexisDesign.text(this, label, 10f, NexisDesign.mutedTextColor).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(5), 0, 0)
+            })
+            row.addView(item, LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        scroll.addView(row)
+        parent.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
     }
 
     private fun addCustomColorRow(parent: LinearLayout, label: String, key: String, color: Int) {

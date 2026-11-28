@@ -51,6 +51,7 @@ object NexisDesign {
         private set
     var homeBackgroundStyle: Int = 0
         private set
+    private var cornerScale: Float = 1f
 
     private val accents = intArrayOf(
         Color.rgb(180, 195, 215),
@@ -142,6 +143,11 @@ object NexisDesign {
         dockOpacity = prefs.getInt("dock_opacity", 82).coerceIn(40, 100)
         drawerOpacity = prefs.getInt("drawer_opacity", 86).coerceIn(40, 100)
         homeBackgroundStyle = prefs.getInt("home_background_style", 0).coerceIn(0, 1)
+        cornerScale = when (prefs.getInt("interface_corner_style", 1).coerceIn(0, 2)) {
+            0 -> 0.76f
+            2 -> 1.24f
+            else -> 1f
+        }
     }
 
     const val radiusSmall = 12
@@ -154,7 +160,7 @@ object NexisDesign {
     fun rounded(context: Context, color: Int, radiusDp: Int): GradientDrawable =
         GradientDrawable().apply {
             setColor(color)
-            cornerRadius = dp(context, radiusDp).toFloat()
+            cornerRadius = dp(context, (radiusDp * cornerScale).toInt().coerceAtLeast(1)).toFloat()
         }
 
     fun interactiveSurface(
