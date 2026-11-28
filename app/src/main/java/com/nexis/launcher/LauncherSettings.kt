@@ -63,6 +63,40 @@ class LauncherSettings(context: Context) {
             .apply()
     }
 
+    // Home screen shortcuts
+
+    fun getHomeShortcuts(page: Int): List<String> {
+        val stored = preferences.getString("home_shortcuts_$page", null)
+            ?: return emptyList()
+        return try {
+            val array = org.json.JSONArray(stored)
+            (0 until array.length()).map { array.getString(it) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun addHomeShortcut(page: Int, packageName: String): Boolean {
+        val shortcuts = getHomeShortcuts(page).toMutableList()
+        if (shortcuts.contains(packageName)) return false
+        shortcuts.add(packageName)
+        val array = org.json.JSONArray()
+        shortcuts.forEach { array.put(it) }
+        preferences.edit()
+            .putString("home_shortcuts_$page", array.toString())
+            .apply()
+        return true
+    }
+
+    fun removeHomeShortcut(page: Int, packageName: String) {
+        val shortcuts = getHomeShortcuts(page).filterNot { it == packageName }
+        val array = org.json.JSONArray()
+        shortcuts.forEach { array.put(it) }
+        preferences.edit()
+            .putString("home_shortcuts_$page", array.toString())
+            .apply()
+    }
+
     // Appearance
 
     fun getIconSize(): Int {

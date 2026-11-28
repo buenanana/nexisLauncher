@@ -375,26 +375,93 @@ class MainActivity : Activity() {
     private fun updatePage() {
         pageContainer.removeAllViews()
 
-        val pageLabel = TextView(this).apply {
-            text = if (currentPage == 0) {
-                "YOUR SPACE"
-            } else {
-                "PAGE ${currentPage + 1}"
-            }
-
-            textSize = 12f
-            letterSpacing = 0.18f
-            setTextColor(mutedColor)
-            gravity = Gravity.CENTER
+        val shortcuts = settings.getHomeShortcuts(currentPage)
+        val grid = GridLayout(this).apply {
+            columnCount = 4
+            useDefaultMargins = false
+            setPadding(dp(2), dp(8), dp(2), dp(8))
         }
 
-        pageContainer.addView(
-            pageLabel,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+        if (shortcuts.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "Long-press an app in the drawer\nto add it here"
+                textSize = 12f
+                letterSpacing = 0.04f
+                setTextColor(mutedColor)
+                gravity = Gravity.CENTER
+                isLongClickable = true
+                setOnLongClickListener {
+                    showEditPanel()
+                    true
+                }
+            }
+
+            pageContainer.addView(
+                empty,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
             )
-        )
+        } else {
+            shortcuts.forEach { packageName ->
+                val info = apps.firstOrNull {
+                    it.activityInfo.packageName == packageName
+                } ?: return@forEach
+
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(4), dp(8), dp(4), dp(8))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { launchApp(info) }
+                    setOnLongClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(info.loadLabel(packageManager).toString())
+                            .setItems(arrayOf("Remove from home screen")) { _, _ ->
+                                settings.removeHomeShortcut(currentPage, packageName)
+                                updatePage()
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                        true
+                    }
+                }
+
+                item.addView(
+                    createAppIcon(info),
+                    LinearLayout.LayoutParams(dp(56), dp(56))
+                )
+
+                val label = TextView(this).apply {
+                    text = info.loadLabel(packageManager).toString()
+                    textSize = 10f
+                    setTextColor(textColor)
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, dp(5), 0, 0)
+                }
+                item.addView(label)
+
+                val params = GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                }
+                grid.addView(item, params)
+            }
+
+            pageContainer.addView(
+                grid,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP
+                )
+            )
+        }
 
         pageIndicator.text =
             "○  ".repeat(currentPage) +
@@ -876,25 +943,44 @@ class MainActivity : Activity() {
                     launchApp(info)
                 }
 
-                // Long-press to hide an application
+                // Long-press to add an app to the home screen or hide it
 
                 setOnLongClickListener {
                     val appName = info.loadLabel(
                         packageManager
                     ).toString()
+                    val appPackage = info.activityInfo.packageName
 
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle(appName)
-                        .setMessage(
-                            "Hide this application from the Nexis app drawer?"
-                        )
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Hide") { _, _ ->
-                            settings.hideApp(
-                                info.activityInfo.packageName
-                            )
-                            recreate()
+                        .setItems(arrayOf(
+                            "Add to home screen",
+                            "Hide from app drawer"
+                        )) { _, choice ->
+                            when (choice) {
+                                0 -> {
+                                    if (settings.addHomeShortcut(currentPage, appPackage)) {
+                                        updatePage()
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Added to home screen",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "This app is already on this page",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                                1 -> {
+                                    settings.hideApp(appPackage)
+                                    recreate()
+                                }
+                            }
                         }
+                        .setNegativeButton("Cancel", null)
                         .show()
 
                     true
