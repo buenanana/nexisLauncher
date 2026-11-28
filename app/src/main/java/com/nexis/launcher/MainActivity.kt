@@ -1533,7 +1533,7 @@ class MainActivity : Activity() {
                     }
                 })
 
-                fun addResizeHandle(label: String, gravity: Int, edge: String) {
+                fun addResizeHandle(label: String, handleGravity: Int, edge: String) {
                     val handle = TextView(this).apply {
                         text = label
                         textSize = 15f
@@ -1544,8 +1544,8 @@ class MainActivity : Activity() {
                         elevation = dp(6).toFloat()
                     }
                     val handleParams = when (edge) {
-                        "left", "right" -> FrameLayout.LayoutParams(dp(24), dp(48), gravity)
-                        else -> FrameLayout.LayoutParams(dp(48), dp(24), gravity)
+                        "left", "right" -> FrameLayout.LayoutParams(dp(24), dp(48), handleGravity)
+                        else -> FrameLayout.LayoutParams(dp(48), dp(24), handleGravity)
                     }
                     wrapper.addView(handle, handleParams)
                     handle.setOnTouchListener(object : View.OnTouchListener {
