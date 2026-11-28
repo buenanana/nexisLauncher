@@ -622,13 +622,23 @@ class MainActivity : Activity() {
                             startDragAndDrop(clip, View.DragShadowBuilder(this), packageName, 0)
                         }
                     }
-                    val folderIcon = TextView(this).apply {
-                        text = "▦"
-                        textSize = 43f
-                        gravity = Gravity.CENTER
-                        setTextColor(textColor)
+                    val preview = GridLayout(this).apply {
+                        columnCount = 2
+                        rowCount = 2
+                        background = rounded(Color.argb(45, 255, 255, 255), 12)
+                        setPadding(dp(4), dp(4), dp(4), dp(4))
                     }
-                    folderItem.addView(folderIcon, LinearLayout.LayoutParams(dp(56), dp(56)))
+                    settings.getFolderApps(folderId).take(4).forEach { appPackage ->
+                        val appInfo = apps.firstOrNull { it.activityInfo.packageName == appPackage }
+                        val previewIcon = if (appInfo != null) createAppIcon(appInfo) else ImageView(this)
+                        previewIcon.scaleType = ImageView.ScaleType.FIT_CENTER
+                        preview.addView(previewIcon, GridLayout.LayoutParams().apply {
+                            width = dp(23)
+                            height = dp(23)
+                            setMargins(dp(2), dp(2), dp(2), dp(2))
+                        })
+                    }
+                    folderItem.addView(preview, LinearLayout.LayoutParams(dp(56), dp(56)))
                     val folderLabel = TextView(this).apply {
                         text = settings.getFolderName(folderId)
                         textSize = 10f
@@ -1141,7 +1151,7 @@ class MainActivity : Activity() {
         if (editPanelOpen) {
             AlertDialog.Builder(this)
                 .setTitle(settings.getFolderName(folderId))
-                 .setItems(arrayOf("Rename folder", "Add apps", "Remove apps", "Dissolve folder")) { _, choice ->
+                 .setItems(arrayOf("Rename folder", "Add apps", "Remove apps", "Folder grid size", "Dissolve folder")) { _, choice ->
                     when (choice) {
                         0 -> {
                             val input = EditText(this).apply {
@@ -1184,7 +1194,8 @@ class MainActivity : Activity() {
                                 .setNegativeButton("Done", null)
                                 .show()
                         }
-                        3 -> {
+                        3 -> showFolderGridSettings(folderId)
+                        4 -> {
                             val slots = settings.getHomeShortcutGrid(currentPage, 64)
                             val folderToken = "folder:$folderId"
                             val folderIndex = slots.indexOf(folderToken)
@@ -1211,12 +1222,78 @@ class MainActivity : Activity() {
         val available = contents.mapNotNull { packageName ->
             apps.firstOrNull { it.activityInfo.packageName == packageName }
         }
+        val columns = settings.getFolderGridColumns(folderId)
+        val rows = settings.getFolderGridRows(folderId)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        val folderGrid = GridLayout(this).apply {
+            columnCount = columns
+            rowCount = rows
+            useDefaultMargins = false
+        }
+        available.forEach { info ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(5), dp(8), dp(5), dp(8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { launchApp(info) }
+            }
+            item.addView(createAppIcon(info), LinearLayout.LayoutParams(dp(42), dp(42)))
+            item.addView(TextView(this).apply {
+                text = info.loadLabel(packageManager).toString()
+                textSize = 10f
+                setTextColor(textColor)
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            folderGrid.addView(item, GridLayout.LayoutParams().apply {
+                width = dp(82)
+                height = dp(82)
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            })
+        }
+        content.addView(folderGrid)
         AlertDialog.Builder(this)
             .setTitle(settings.getFolderName(folderId))
-            .setItems(available.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, selected ->
-                launchApp(available[selected])
-            }
+            .setView(ScrollView(this).apply { addView(content) })
             .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showFolderGridSettings(folderId: String) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        val columns = NumberPicker(this).apply {
+            minValue = 2
+            maxValue = 5
+            value = settings.getFolderGridColumns(folderId)
+            wrapSelectorWheel = false
+        }
+        val rows = NumberPicker(this).apply {
+            minValue = 2
+            maxValue = 5
+            value = settings.getFolderGridRows(folderId)
+            wrapSelectorWheel = false
+        }
+        panel.addView(TextView(this).apply { text = "Columns"; setTextColor(textColor) })
+        panel.addView(columns)
+        panel.addView(TextView(this).apply { text = "Rows"; setTextColor(textColor) })
+        panel.addView(rows)
+        AlertDialog.Builder(this)
+            .setTitle("Folder grid size")
+            .setView(panel)
+            .setPositiveButton("Save") { _, _ ->
+                settings.setFolderGridSize(folderId, columns.value, rows.value)
+                updatePage()
+            }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
@@ -1363,108 +1440,153 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun buildWidgetSection(): LinearLayout {
-        val section = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = if (settings.getWidgetIds(currentPage).isEmpty()) View.GONE else View.VISIBLE
+    private fun buildWidgetSection(): FrameLayout {
+        val ids = settings.getWidgetIds(currentPage)
+        val section = FrameLayout(this).apply {
+            visibility = if (ids.isEmpty()) View.GONE else View.VISIBLE
+            setBackgroundColor(Color.TRANSPARENT)
         }
-        settings.getWidgetIds(currentPage).forEach { widgetId ->
-            val info = appWidgetManager.getAppWidgetInfo(widgetId) ?: return@forEach
+        val canvasHeight = dp(320)
+        ids.forEachIndexed { index, widgetId ->
+            val info = appWidgetManager.getAppWidgetInfo(widgetId) ?: return@forEachIndexed
+            val width = settings.getWidgetWidth(widgetId).coerceIn(150, 520)
+            val height = settings.getWidgetHeight(widgetId).coerceIn(100, 520)
             val wrapper = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(Color.argb(38, 255, 255, 255), 18)
-                setPadding(dp(4), dp(4), dp(4), dp(4))
+                background = rounded(Color.argb(38, 255, 255, 255), 16)
+                clipToOutline = true
             }
             if (editPanelOpen) {
                 val controls = TextView(this).apply {
-                    text = "${info.loadLabel(packageManager)}  ·  Manage"
-                    textSize = 11f
+                    text = "${info.loadLabel(packageManager)}  ·  Drag to move"
+                    textSize = 10f
                     setTextColor(textColor)
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(10), dp(5), dp(10), dp(5))
-                    setOnClickListener { showWidgetOptions(widgetId) }
+                    setPadding(dp(9), 0, dp(9), 0)
+                    background = rounded(Color.argb(105, 25, 28, 34), 8)
                 }
                 wrapper.addView(controls, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(30)
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(28)
                 ))
+                controls.setOnTouchListener(object : View.OnTouchListener {
+                    var downX = 0f
+                    var downY = 0f
+                    var startLeft = 0
+                    var startTop = 0
+                    override fun onTouch(view: View, event: MotionEvent): Boolean {
+                        val lp = wrapper.layoutParams as? FrameLayout.LayoutParams ?: return false
+                        when (event.action) {
+                            MotionEvent.ACTION_DOWN -> {
+                                downX = event.rawX
+                                downY = event.rawY
+                                startLeft = lp.leftMargin
+                                startTop = lp.topMargin
+                                return true
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                lp.leftMargin = (startLeft + event.rawX - downX).toInt()
+                                    .coerceIn(0, (section.width - wrapper.width).coerceAtLeast(0))
+                                lp.topMargin = (startTop + event.rawY - downY).toInt()
+                                    .coerceIn(0, (section.height - wrapper.height).coerceAtLeast(0))
+                                wrapper.layoutParams = lp
+                                return true
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                settings.setWidgetPosition(widgetId, lp.leftMargin, lp.topMargin)
+                                return true
+                            }
+                        }
+                        return true
+                    }
+                })
             }
             try {
                 val hostView = appWidgetHost.createView(this, widgetId, info)
                 hostView.setAppWidget(widgetId, info)
-                hostView.setOnLongClickListener {
-                    if (editPanelOpen) showWidgetOptions(widgetId)
-                    else showEditPanel()
-                    true
-                }
                 wrapper.addView(hostView, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(settings.getWidgetHeight(widgetId))
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    (height - if (editPanelOpen) dp(28) else 0).coerceAtLeast(dp(60))
                 ))
             } catch (_: Exception) {
-                val unavailable = TextView(this).apply {
+                wrapper.addView(TextView(this).apply {
                     text = "Widget unavailable"
                     setTextColor(textColor)
                     gravity = Gravity.CENTER
-                }
-                wrapper.addView(unavailable, LinearLayout.LayoutParams(
+                }, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
                 ))
             }
-            val params = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            params.setMargins(0, dp(4), 0, dp(4))
-            section.addView(wrapper, params)
+            if (editPanelOpen) {
+                val resize = TextView(this).apply {
+                    text = "↘"
+                    textSize = 17f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = rounded(Color.argb(210, 75, 105, 145), 8)
+                }
+                wrapper.addView(resize, LinearLayout.LayoutParams(dp(30), dp(28)).apply {
+                    gravity = Gravity.END
+                })
+                resize.setOnTouchListener(object : View.OnTouchListener {
+                    var downX = 0f
+                    var downY = 0f
+                    var startWidth = 0
+                    var startHeight = 0
+                    override fun onTouch(view: View, event: MotionEvent): Boolean {
+                        val lp = wrapper.layoutParams as? FrameLayout.LayoutParams ?: return false
+                        when (event.action) {
+                            MotionEvent.ACTION_DOWN -> {
+                                downX = event.rawX
+                                downY = event.rawY
+                                startWidth = lp.width
+                                startHeight = lp.height
+                                return true
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                lp.width = (startWidth + event.rawX - downX).toInt()
+                                    .coerceIn(dp(150), (section.width - lp.leftMargin).coerceAtLeast(dp(150)))
+                                lp.height = (startHeight + event.rawY - downY).toInt()
+                                    .coerceIn(dp(100), (section.height - lp.topMargin).coerceAtLeast(dp(100)))
+                                wrapper.layoutParams = lp
+                                return true
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                settings.setWidgetSize(widgetId, lp.width / resources.displayMetrics.density.toInt().coerceAtLeast(1), lp.height / resources.displayMetrics.density.toInt().coerceAtLeast(1))
+                                return true
+                            }
+                        }
+                        return true
+                    }
+                })
+            }
+            val position = settings.getWidgetPosition(widgetId)
+            val left = if (position.first < 0) dp(8) else dp(position.first)
+            val top = if (position.second < 0) dp(8 + index * 18) else dp(position.second)
+            section.addView(wrapper, FrameLayout.LayoutParams(
+                dp(width), dp(height), Gravity.TOP or Gravity.START
+            ).apply {
+                leftMargin = left
+                topMargin = top
+            })
         }
+        section.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, canvasHeight
+        )
         return section
     }
 
     private fun showWidgetOptions(widgetId: Int) {
-        val ids = settings.getWidgetIds(currentPage).toMutableList()
-        val index = ids.indexOf(widgetId)
-        if (index < 0) return
+        val ids = settings.getWidgetIds(currentPage)
+        if (!ids.contains(widgetId)) return
         AlertDialog.Builder(this)
-            .setTitle("Widget options")
-            .setItems(arrayOf("Move up", "Move down", "Resize", "Remove widget")) { _, choice ->
-                when (choice) {
-                    0 -> if (index > 0) {
-                        java.util.Collections.swap(ids, index, index - 1)
-                        settings.setWidgetIds(currentPage, ids)
-                        updatePage()
-                    }
-                    1 -> if (index < ids.lastIndex) {
-                        java.util.Collections.swap(ids, index, index + 1)
-                        settings.setWidgetIds(currentPage, ids)
-                        updatePage()
-                    }
-                    2 -> {
-                        val sizes = arrayOf("Compact", "Medium", "Large", "Extra large")
-                        val heights = intArrayOf(120, 170, 230, 290)
-                        val current = heights.indices.minByOrNull {
-                            kotlin.math.abs(heights[it] - settings.getWidgetHeight(widgetId))
-                        } ?: 1
-                        AlertDialog.Builder(this)
-                            .setTitle("Widget height")
-                            .setSingleChoiceItems(sizes, current) { dialog, selected ->
-                                settings.setWidgetHeight(widgetId, heights[selected])
-                                dialog.dismiss()
-                                updatePage()
-                            }
-                            .setNegativeButton("Cancel", null)
-                            .show()
-                    }
-                    3 -> AlertDialog.Builder(this)
-                        .setTitle("Remove widget?")
-                        .setMessage("This removes the widget from this home screen.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Remove") { _, _ ->
-                            settings.setWidgetIds(currentPage, ids.filterNot { it == widgetId })
-                            appWidgetHost.deleteAppWidgetId(widgetId)
-                            updatePage()
-                        }
-                        .show()
-                }
+            .setTitle("Remove widget?")
+            .setMessage("This removes the widget from this home screen.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Remove") { _, _ ->
+                settings.setWidgetIds(currentPage, ids.filterNot { it == widgetId })
+                appWidgetHost.deleteAppWidgetId(widgetId)
+                updatePage()
             }
-            .setNegativeButton("Done", null)
             .show()
     }
 

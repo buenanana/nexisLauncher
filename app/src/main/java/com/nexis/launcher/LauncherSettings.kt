@@ -237,7 +237,34 @@ class LauncherSettings(context: Context) {
         preferences.getInt("widget_height_$id", 180).coerceIn(100, 360)
 
     fun setWidgetHeight(id: Int, height: Int) {
-        preferences.edit().putInt("widget_height_$id", height.coerceIn(100, 360)).apply()
+        preferences.edit().putInt("widget_height_$id", height.coerceIn(100, 520)).apply()
+    }
+
+    fun getWidgetWidth(id: Int): Int =
+        preferences.getInt("widget_width_$id", 320).coerceIn(150, 520)
+
+    fun getWidgetPosition(id: Int): Pair<Int, Int> =
+        Pair(preferences.getInt("widget_x_$id", -1), preferences.getInt("widget_y_$id", -1))
+
+    fun setWidgetPosition(id: Int, x: Int, y: Int) {
+        preferences.edit().putInt("widget_x_$id", x.coerceAtLeast(0))
+            .putInt("widget_y_$id", y.coerceAtLeast(0)).apply()
+    }
+
+    fun setWidgetSize(id: Int, width: Int, height: Int) {
+        preferences.edit().putInt("widget_width_$id", width.coerceIn(150, 520))
+            .putInt("widget_height_$id", height.coerceIn(100, 520)).apply()
+    }
+
+    fun getFolderGridColumns(id: String): Int =
+        preferences.getInt("folder_columns_$id", 3).coerceIn(2, 5)
+
+    fun getFolderGridRows(id: String): Int =
+        preferences.getInt("folder_rows_$id", 3).coerceIn(2, 5)
+
+    fun setFolderGridSize(id: String, columns: Int, rows: Int) {
+        preferences.edit().putInt("folder_columns_$id", columns.coerceIn(2, 5))
+            .putInt("folder_rows_$id", rows.coerceIn(2, 5)).apply()
     }
 
     fun getDockLabelsVisible(): Boolean =
