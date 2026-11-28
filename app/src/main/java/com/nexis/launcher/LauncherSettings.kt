@@ -508,6 +508,9 @@ class LauncherSettings(context: Context) {
     fun getDrawerLayout(): Int = preferences.getInt("drawer_layout", 0).coerceIn(0, 1)
     fun setDrawerLayout(value: Int) { preferences.edit().putInt("drawer_layout", value.coerceIn(0, 1)).apply() }
 
+    fun isDemoModeEnabled(): Boolean = preferences.getBoolean("demo_mode_enabled", false)
+    fun setDemoModeEnabled(enabled: Boolean) { preferences.edit().putBoolean("demo_mode_enabled", enabled).apply() }
+
     fun getDrawerColumns(): Int = preferences.getInt("drawer_columns", 4).coerceIn(3, 8)
     fun setDrawerColumns(value: Int) { preferences.edit().putInt("drawer_columns", value.coerceIn(3, 8)).apply() }
 

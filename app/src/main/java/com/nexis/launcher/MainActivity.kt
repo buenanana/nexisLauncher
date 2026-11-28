@@ -3233,9 +3233,14 @@ class MainActivity : Activity() {
         // Apply hidden-app preferences when rendering, not while building the cache.
         // This keeps the cached catalog complete and prevents stale hidden-app snapshots.
         val hiddenApps = settings.getHiddenApps()
-        val matchingApps = apps.filter {
-            it.activityInfo.packageName !in hiddenApps &&
-                appLabel(it).contains(query, ignoreCase = true)
+        val demoMode = settings.isDemoModeEnabled()
+        val matchingApps = apps.filter { info ->
+            val appInfo = info.activityInfo.applicationInfo
+            val isSystemApp = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            info.activityInfo.packageName !in hiddenApps &&
+                (!demoMode || isSystemApp) &&
+                appLabel(info).contains(query, ignoreCase = true)
         }
         val filtered = when (settings.getDrawerSortOrder()) {
             1 -> matchingApps.sortedByDescending { appLabel(it).lowercase() }

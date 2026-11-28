@@ -31,7 +31,8 @@ class SettingsActivity : Activity() {
         "Hidden apps",
         "Icons",
         "Theme Studio",
-        "Animation Studio"
+        "Animation Studio",
+        "Developer"
     )
 
     private data class ThemePreset(
@@ -169,6 +170,23 @@ class SettingsActivity : Activity() {
         content.translationY = dp(3).toFloat()
         content.removeAllViews()
         when (category) {
+            "Developer" -> {
+                addPageHeading("Developer options", "Tools for testing and presenting nexis")
+                addSection(content, "PRESENTATION")
+                addSwitch(content, "Demo Mode", settings.isDemoModeEnabled()) { enabled ->
+                    settings.setDemoModeEnabled(enabled)
+                    Toast.makeText(
+                        this,
+                        if (enabled) "Demo Mode enabled" else "Demo Mode disabled",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Show only system apps in the app drawer. Your installed apps, home screen, folders, and other settings remain unchanged.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(8)) })
+            }
             "Home" -> {
                 addPageHeading("Home screen", "Clock, layout, and grid behavior")
                 addSwitch(content, "Show clock and date", settings.getClockVisible()) {
