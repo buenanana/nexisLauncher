@@ -202,10 +202,44 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "App drawer" -> {
-                addPageHeading("App drawer", "Adjust how applications are displayed")
-                addSlider(content, "Icon size", 24, 96, settings.getIconSize(), 4) {
-                    settings.setIconSize(it)
+                addPageHeading("App drawer studio", "Shape the layout, organization, and feel of your application library")
+
+                addSection(content, "GRID & ICONS")
+                addSlider(content, "Grid columns", 3, 8, settings.getDrawerColumns(), 1) {
+                    settings.setDrawerColumns(it)
                 }
+                addSlider(content, "App icon size", 24, 96, settings.getDrawerIconSize(), 4) {
+                    settings.setDrawerIconSize(it)
+                }
+                addSlider(content, "Vertical item spacing", 0, 24, settings.getDrawerItemSpacing(), 2) {
+                    settings.setDrawerItemSpacing(it)
+                }
+
+                addSection(content, "APP LABELS")
+                addSwitch(content, "Show app names", settings.getDrawerLabelsVisible()) {
+                    settings.setDrawerLabelsVisible(it)
+                }
+                addSlider(content, "Label text size", 8, 16, settings.getDrawerLabelSize(), 1) {
+                    settings.setDrawerLabelSize(it)
+                }
+
+                addSection(content, "ORGANIZATION")
+                addChoiceSetting(content, "Sort applications",
+                    listOf("A–Z", "Z–A", "Package name"),
+                    settings.getDrawerSortOrder()) {
+                    settings.setDrawerSortOrder(it)
+                }
+
+                addSection(content, "SEARCH")
+                addSwitch(content, "Show search bar", settings.getDrawerSearchVisible()) {
+                    settings.setDrawerSearchVisible(it)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Search filters the installed app list as you type. Sorting and layout preferences are saved automatically.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(8)) })
+
                 addSection(content, "GESTURES")
                 addSlider(content, "Open gesture sensitivity", 1, 100, settings.getDrawerOpenSensitivity(), 1) {
                     settings.setDrawerOpenSensitivity(it)

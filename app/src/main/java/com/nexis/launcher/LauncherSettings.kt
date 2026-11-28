@@ -497,6 +497,28 @@ class LauncherSettings(context: Context) {
     fun getDrawerOpacity(): Int = preferences.getInt("drawer_opacity", 86).coerceIn(40, 100)
     fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply() }
 
+    // App Drawer Studio
+    fun getDrawerColumns(): Int = preferences.getInt("drawer_columns", 4).coerceIn(3, 8)
+    fun setDrawerColumns(value: Int) { preferences.edit().putInt("drawer_columns", value.coerceIn(3, 8)).apply() }
+
+    fun getDrawerIconSize(): Int = preferences.getInt("drawer_icon_size", getIconSize()).coerceIn(24, 96)
+    fun setDrawerIconSize(value: Int) { preferences.edit().putInt("drawer_icon_size", value.coerceIn(24, 96)).apply() }
+
+    fun getDrawerLabelsVisible(): Boolean = preferences.getBoolean("drawer_labels_visible", true)
+    fun setDrawerLabelsVisible(value: Boolean) { preferences.edit().putBoolean("drawer_labels_visible", value).apply() }
+
+    fun getDrawerLabelSize(): Int = preferences.getInt("drawer_label_size", 10).coerceIn(8, 16)
+    fun setDrawerLabelSize(value: Int) { preferences.edit().putInt("drawer_label_size", value.coerceIn(8, 16)).apply() }
+
+    fun getDrawerItemSpacing(): Int = preferences.getInt("drawer_item_spacing", 12).coerceIn(0, 24)
+    fun setDrawerItemSpacing(value: Int) { preferences.edit().putInt("drawer_item_spacing", value.coerceIn(0, 24)).apply() }
+
+    fun getDrawerSortOrder(): Int = preferences.getInt("drawer_sort_order", 0).coerceIn(0, 2)
+    fun setDrawerSortOrder(value: Int) { preferences.edit().putInt("drawer_sort_order", value.coerceIn(0, 2)).apply() }
+
+    fun getDrawerSearchVisible(): Boolean = preferences.getBoolean("drawer_search_visible", true)
+    fun setDrawerSearchVisible(value: Boolean) { preferences.edit().putBoolean("drawer_search_visible", value).apply() }
+
     fun isMonochromeIconsEnabled(): Boolean =
         preferences.getBoolean("monochrome_icons_enabled", false)
 

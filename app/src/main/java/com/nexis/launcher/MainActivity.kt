@@ -2969,6 +2969,7 @@ class MainActivity : Activity() {
         val searchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            visibility = if (settings.getDrawerSearchVisible()) View.VISIBLE else View.GONE
         }
 
         searchRow.addView(
@@ -2993,7 +2994,7 @@ class MainActivity : Activity() {
         )
 
         appGrid = GridLayout(this).apply {
-            columnCount = settings.getGridColumns()
+            columnCount = settings.getDrawerColumns()
             useDefaultMargins = false
         }
 
@@ -3148,9 +3149,14 @@ class MainActivity : Activity() {
         // Apply hidden-app preferences when rendering, not while building the cache.
         // This keeps the cached catalog complete and prevents stale hidden-app snapshots.
         val hiddenApps = settings.getHiddenApps()
-        val filtered = apps.filter {
+        val matchingApps = apps.filter {
             it.activityInfo.packageName !in hiddenApps &&
                 appLabel(it).contains(query, ignoreCase = true)
+        }
+        val filtered = when (settings.getDrawerSortOrder()) {
+            1 -> matchingApps.sortedByDescending { appLabel(it).lowercase() }
+            2 -> matchingApps.sortedBy { it.activityInfo.packageName.lowercase() }
+            else -> matchingApps.sortedBy { appLabel(it).lowercase() }
         }
 
         emptyMessage.text = "No applications found"
@@ -3162,7 +3168,8 @@ class MainActivity : Activity() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(3), dp(12), dp(3), dp(12))
+                val itemSpacing = dp(settings.getDrawerItemSpacing())
+                setPadding(dp(3), itemSpacing, dp(3), itemSpacing)
                 isClickable = true
                 isFocusable = true
 
@@ -3249,7 +3256,7 @@ class MainActivity : Activity() {
                 }
             }
 
-            val iconSize = dp(settings.getIconSize())
+            val iconSize = dp(settings.getDrawerIconSize())
 
             val icon = ImageView(this).apply {
                 setImageDrawable(IconShapeMask.mask(appIcon(info), settings.getIconShape()))
@@ -3266,15 +3273,16 @@ class MainActivity : Activity() {
 
             val name = TextView(this).apply {
                 text = appLabel(info)
-                textSize = 10f
+                textSize = settings.getDrawerLabelSize().toFloat()
                 setTextColor(textColor)
                 gravity = Gravity.CENTER
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(0, dp(6), 0, 0)
+                visibility = if (settings.getDrawerLabelsVisible()) View.VISIBLE else View.GONE
             }
 
-            item.addView(name)
+            if (settings.getDrawerLabelsVisible()) item.addView(name)
 
             val params = GridLayout.LayoutParams().apply {
                 width = 0
