@@ -3,7 +3,7 @@ package com.nexis.launcher
 import android.view.View
 import android.view.ViewPropertyAnimator
 import android.view.animation.PathInterpolator
-import android.view.animation.TimeInterpolator
+import android.animation.TimeInterpolator
 
 /**
  * Shared motion language for Nexis.

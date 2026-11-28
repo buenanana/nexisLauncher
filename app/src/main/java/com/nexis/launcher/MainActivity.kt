@@ -116,7 +116,13 @@ class MainActivity : Activity() {
             interpolator = android.view.animation.LinearInterpolator()
         }
         wiggleAnimators.add(animator)
-        view.post { if (editPanelOpen && view.isAttachedToWindow) animator.start() }
+        view.post {
+            if (editPanelOpen && view.isAttachedToWindow) {
+                view.pivotX = view.width / 2f
+                view.pivotY = view.height / 2f
+                animator.start()
+            }
+        }
     }
 
     private fun stopEditWiggle() {
@@ -985,7 +991,7 @@ class MainActivity : Activity() {
                     android.view.DragEvent.ACTION_DRAG_STARTED -> true
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
                         cell.background = gridCellBackground(true)
-                        val dragged = event.clipDescription?.label?.toString().orEmpty()
+                        val dragged = event.clipData?.getItemAt(0)?.text?.toString().orEmpty()
                         val sourceIndex = slots.indexOf(dragged)
                         val destination = slots[index]
                         if (sourceIndex >= 0 && sourceIndex != index &&
@@ -2574,7 +2580,11 @@ class MainActivity : Activity() {
                     if (drawerGestureActive) {
                         val distance = (event.rawY - handleStartY).coerceAtLeast(0f)
                         val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
-                        settleDrawer(distance > height * 0.28f)
+                        if (distance <= ViewConfiguration.get(this).scaledTouchSlop) {
+                            settleDrawer(true)
+                        } else {
+                            settleDrawer(distance > height * 0.28f)
+                        }
                     }
                     drawerGestureActive = false
                     true
