@@ -1112,122 +1112,256 @@ class MainActivity : Activity() {
     }
 
     private fun showFolder(folderId: String) {
-        if (editPanelOpen) {
-            AlertDialog.Builder(this)
-                .setTitle(settings.getFolderName(folderId))
-                 .setItems(arrayOf("Rename folder", "Add apps", "Remove apps", "Folder grid size", "Dissolve folder")) { _, choice ->
-                    when (choice) {
-                        0 -> {
-                            val input = EditText(this).apply {
-                                setText(settings.getFolderName(folderId))
-                                setSingleLine(true)
-                                NexisDesign.styleInput(this@MainActivity, this)
-                            }
-                            AlertDialog.Builder(this)
-                                .setTitle("Rename folder")
-                                .setView(input)
-                                .setPositiveButton("Save") { _, _ ->
-                                    settings.setFolderName(folderId, input.text.toString())
-                                    updatePage()
-                                }
-                                .setNegativeButton("Cancel", null)
-                                .showNexis()
-                        }
-                        1 -> {
-                            val available = apps.filterNot { settings.getFolderApps(folderId).contains(it.activityInfo.packageName) }
-                            AlertDialog.Builder(this)
-                                .setTitle("Add to folder")
-                                .setItems(available.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, selected ->
-                                    settings.addToFolder(folderId, available[selected].activityInfo.packageName)
-                                    updatePage()
-                                }
-                                .setNegativeButton("Cancel", null)
-                                .showNexis()
-                        }
-                        2 -> {
-                            val contents = settings.getFolderApps(folderId)
-                            val labels = contents.map { packageName ->
-                                apps.firstOrNull { it.activityInfo.packageName == packageName }
-                                    ?.loadLabel(packageManager)?.toString() ?: packageName
-                            }
-                            AlertDialog.Builder(this)
-                                .setTitle("Remove from folder")
-                                .setItems(labels.toTypedArray()) { _, selected ->
-                                    settings.removeFromFolder(folderId, contents[selected])
-                                    updatePage()
-                                }
-                                .setNegativeButton("Done", null)
-                                .showNexis()
-                        }
-                        3 -> showFolderGridSettings(folderId)
-                        4 -> {
-                            val slots = settings.getHomeShortcutGrid(currentPage, 64)
-                            val folderToken = "folder:$folderId"
-                            val folderIndex = slots.indexOf(folderToken)
-                            val contents = settings.getFolderApps(folderId)
-                            if (folderIndex >= 0 && contents.isNotEmpty()) {
-                                slots[folderIndex] = contents.first()
-                                contents.drop(1).forEach { packageName ->
-                                    val empty = slots.indexOfFirst { it.isBlank() }
-                                    if (empty >= 0) slots[empty] = packageName
-                                }
-                                settings.setHomeShortcutGrid(currentPage, slots, 64)
-                            }
-                            settings.deleteFolder(folderId)
+        val folderPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+            background = rounded(NexisDesign.surfaceColor, NexisDesign.radiusLarge)
+        }
+        val workspace = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        folderPanel.addView(workspace)
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(folderPanel)
+            .setNegativeButton("Close", null)
+            .create()
+
+        var editing = false
+
+        fun renderWorkspace() {
+            workspace.removeAllViews()
+            val title = TextView(this).apply {
+                text = settings.getFolderName(folderId)
+                textSize = 20f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(textColor)
+                gravity = Gravity.CENTER_VERTICAL
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            header.addView(title, LinearLayout.LayoutParams(0, dp(44), 1f))
+
+            fun headerAction(label: String, action: () -> Unit, emphasized: Boolean = false) {
+                val button = TextView(this).apply {
+                    text = label
+                    textSize = 12f
+                    NexisDesign.styleAction(this@MainActivity, this, emphasized)
+                    setOnClickListener { action() }
+                }
+                header.addView(button, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)
+                ).apply { setMargins(dp(3), 0, 0, 0) })
+            }
+
+            headerAction(if (editing) "Done" else "Edit", {
+                editing = !editing
+                renderWorkspace()
+            }, editing)
+            if (editing) {
+                headerAction("Rename", {
+                    val input = EditText(this).apply {
+                        setText(settings.getFolderName(folderId))
+                        setSingleLine(true)
+                        NexisDesign.styleInput(this@MainActivity, this)
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("Rename folder")
+                        .setView(input)
+                        .setPositiveButton("Save") { _, _ ->
+                            settings.setFolderName(folderId, input.text.toString())
+                            renderWorkspace()
                             updatePage()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .showNexis()
+                })
+                headerAction("＋ Add", {
+                    val current = settings.getFolderApps(folderId).filter { it.isNotBlank() }
+                    val available = apps.filterNot { current.contains(it.activityInfo.packageName) }
+                    if (available.isEmpty()) {
+                        Toast.makeText(this, "No more apps are available to add", Toast.LENGTH_SHORT).show()
+                    } else {
+                        AlertDialog.Builder(this)
+                            .setTitle("Add app to folder")
+                            .setItems(available.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, selected ->
+                                settings.addToFolder(folderId, available[selected].activityInfo.packageName)
+                                renderWorkspace()
+                                updatePage()
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .showNexis()
+                    }
+                }, true)
+            }
+
+            workspace.addView(header)
+            val subtitle = TextView(this).apply {
+                text = if (editing) "Drag apps to rearrange · Tap × to remove" else " "
+                textSize = 11f
+                setTextColor(mutedColor)
+                setPadding(0, dp(2), 0, dp(8))
+            }
+            workspace.addView(subtitle)
+
+            val columns = settings.getFolderGridColumns(folderId).coerceIn(2, 5)
+            val rows = settings.getFolderGridRows(folderId).coerceIn(2, 5)
+            val capacity = columns * rows
+            val packages = settings.getFolderApps(folderId).filter { it.isNotBlank() }.toMutableList()
+            val grid = GridLayout(this).apply {
+                columnCount = columns
+                rowCount = rows
+                useDefaultMargins = false
+            }
+
+            fun beginFolderDrag(view: View, packageName: String) {
+                val clip = ClipData.newPlainText("nexis-folder-app", packageName)
+                view.startDragAndDrop(clip, View.DragShadowBuilder(view), packageName, 0)
+            }
+
+            repeat(capacity) { index ->
+                val packageName = packages.getOrNull(index).orEmpty()
+                val cell = FrameLayout(this).apply {
+                    background = if (editing) NexisDesign.interactiveSurface(
+                        this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall
+                    ) else ColorDrawable(Color.TRANSPARENT)
+                    setPadding(dp(3), dp(5), dp(3), dp(5))
+                    setOnDragListener { _, event ->
+                        when (event.action) {
+                            android.view.DragEvent.ACTION_DRAG_STARTED -> {
+                                event.clipDescription?.label == "nexis-folder-app"
+                            }
+                            android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                                if (editing) background = rounded(NexisDesign.selectedColor, NexisDesign.radiusSmall)
+                                true
+                            }
+                            android.view.DragEvent.ACTION_DRAG_EXITED -> {
+                                background = if (editing) NexisDesign.interactiveSurface(
+                                    this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall
+                                ) else ColorDrawable(Color.TRANSPARENT)
+                                true
+                            }
+                            android.view.DragEvent.ACTION_DROP -> {
+                                if (!editing) return@setOnDragListener false
+                                val draggedPackage = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                                val from = packages.indexOf(draggedPackage)
+                                if (from >= 0 && draggedPackage != packageName) {
+                                    if (packageName.isNotBlank()) {
+                                        java.util.Collections.swap(packages, from, index)
+                                    } else {
+                                        val moved = packages.removeAt(from)
+                                        packages.add(index.coerceAtMost(packages.size), moved)
+                                    }
+                                    settings.setFolderApps(folderId, packages.filter { it.isNotBlank() })
+                                    renderWorkspace()
+                                }
+                                true
+                            }
+                            android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                                background = if (editing) NexisDesign.interactiveSurface(
+                                    this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall
+                                ) else ColorDrawable(Color.TRANSPARENT)
+                                true
+                            }
+                            else -> true
                         }
                     }
                 }
-                .setNegativeButton("Done", null)
-.showNexis()
-            return
+
+                if (packageName.isNotBlank()) {
+                    val info = apps.firstOrNull { it.activityInfo.packageName == packageName }
+                    if (info != null) {
+                        val item = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            setPadding(dp(3), dp(5), dp(3), dp(5))
+                            isClickable = !editing
+                            isFocusable = true
+                            setOnClickListener { if (!editing) launchApp(info) }
+                            if (editing) setOnLongClickListener {
+                                beginFolderDrag(this, packageName)
+                                true
+                            }
+                        }
+                        item.addView(createAppIcon(info), LinearLayout.LayoutParams(dp(44), dp(44)))
+                        item.addView(TextView(this).apply {
+                            text = info.loadLabel(packageManager).toString()
+                            textSize = 10f
+                            setTextColor(textColor)
+                            gravity = Gravity.CENTER
+                            maxLines = 2
+                            ellipsize = TextUtils.TruncateAt.END
+                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)))
+                        cell.addView(item, FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                        ))
+                        if (editing) {
+                            val remove = TextView(this).apply {
+                                text = "×"
+                                textSize = 16f
+                                typeface = Typeface.DEFAULT_BOLD
+                                gravity = Gravity.CENTER
+                                setTextColor(Color.WHITE)
+                                background = NexisDesign.interactiveSurface(
+                                    this@MainActivity, NexisDesign.dangerColor, NexisDesign.radiusLarge
+                                )
+                                setOnClickListener {
+                                    settings.removeFromFolder(folderId, packageName)
+                                    renderWorkspace()
+                                    updatePage()
+                                }
+                            }
+                            cell.addView(remove, FrameLayout.LayoutParams(dp(25), dp(25), Gravity.TOP or Gravity.END))
+                        }
+                    }
+                } else if (editing) {
+                    val addSlot = TextView(this).apply {
+                        text = "+"
+                        textSize = 25f
+                        setTextColor(mutedColor)
+                        gravity = Gravity.CENTER
+                    }
+                    cell.addView(addSlot, FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                    ))
+                }
+
+                grid.addView(cell, GridLayout.LayoutParams(
+                    GridLayout.spec(index / columns, 1f),
+                    GridLayout.spec(index % columns, 1f)
+                ).apply {
+                    width = 0
+                    height = dp(88)
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                })
+            }
+            workspace.addView(ScrollView(this).apply {
+                isFillViewport = true
+                addView(grid)
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp((rows * 94).coerceAtMost(470))
+            ))
         }
 
-        val contents = settings.getFolderApps(folderId)
-        val available = contents.mapNotNull { packageName ->
-            apps.firstOrNull { it.activityInfo.packageName == packageName }
+        dialog.setOnShowListener {
+            NexisDesign.styleDialog(this, dialog)
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
         }
-        val columns = settings.getFolderGridColumns(folderId)
-        val rows = settings.getFolderGridRows(folderId)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-        }
-        val folderGrid = GridLayout(this).apply {
-            columnCount = columns
-            rowCount = rows
-            useDefaultMargins = false
-        }
-        available.forEach { info ->
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(5), dp(8), dp(5), dp(8))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { launchApp(info) }
-            }
-            item.addView(createAppIcon(info), LinearLayout.LayoutParams(dp(42), dp(42)))
-            item.addView(TextView(this).apply {
-                text = info.loadLabel(packageManager).toString()
-                textSize = 10f
-                setTextColor(textColor)
-                gravity = Gravity.CENTER
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            })
-            folderGrid.addView(item, GridLayout.LayoutParams().apply {
-                width = dp(82)
-                height = dp(82)
-                setMargins(dp(2), dp(2), dp(2), dp(2))
-            })
-        }
-        content.addView(folderGrid)
-        AlertDialog.Builder(this)
-            .setTitle(settings.getFolderName(folderId))
-            .setView(ScrollView(this).apply { addView(content) })
-            .setNegativeButton("Close", null)
-            .showNexis()
+        renderWorkspace()
+        dialog.show()
+        NexisDesign.styleDialog(this, dialog)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
     }
 
     private fun showFolderGridSettings(folderId: String) {
