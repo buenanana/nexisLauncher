@@ -256,6 +256,24 @@ class LauncherSettings(context: Context) {
             .putInt("widget_height_$id", height.coerceIn(100, 520)).apply()
     }
 
+    fun getWidgetGridLayout(id: Int): IntArray {
+        return intArrayOf(
+            preferences.getInt("widget_grid_column_$id", -1),
+            preferences.getInt("widget_grid_row_$id", -1),
+            preferences.getInt("widget_grid_columns_$id", 2),
+            preferences.getInt("widget_grid_rows_$id", 2)
+        )
+    }
+
+    fun setWidgetGridLayout(id: Int, column: Int, row: Int, columns: Int, rows: Int) {
+        preferences.edit()
+            .putInt("widget_grid_column_$id", column)
+            .putInt("widget_grid_row_$id", row)
+            .putInt("widget_grid_columns_$id", columns)
+            .putInt("widget_grid_rows_$id", rows)
+            .apply()
+    }
+
     fun getFolderGridColumns(id: String): Int =
         preferences.getInt("folder_columns_$id", 3).coerceIn(2, 5)
 
