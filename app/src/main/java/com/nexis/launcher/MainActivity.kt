@@ -118,8 +118,7 @@ class MainActivity : Activity() {
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
                     0
                 ).filter {
-                    it.activityInfo.packageName != packageName &&
-                        !settings.isAppHidden(it.activityInfo.packageName)
+                    it.activityInfo.packageName != packageName
                 }.sortedBy {
                     try { it.loadLabel(packageManager).toString().lowercase() }
                     catch (_: Exception) { it.activityInfo.packageName.lowercase() }
@@ -2968,8 +2967,12 @@ class MainActivity : Activity() {
             return
         }
 
+        // Apply hidden-app preferences when rendering, not while building the cache.
+        // This keeps the cached catalog complete and prevents stale hidden-app snapshots.
+        val hiddenApps = settings.getHiddenApps()
         val filtered = apps.filter {
-            appLabel(it).contains(query, ignoreCase = true)
+            it.activityInfo.packageName !in hiddenApps &&
+                appLabel(it).contains(query, ignoreCase = true)
         }
 
         emptyMessage.text = "No applications found"
