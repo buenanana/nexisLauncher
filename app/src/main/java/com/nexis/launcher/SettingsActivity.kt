@@ -89,6 +89,28 @@ class SettingsActivity : Activity() {
             settings.setClockVisible(checked)
         }
 
+        addSection(content, "HOME SCREEN GRID")
+
+        addSlider(
+            content,
+            "Grid columns",
+            2,
+            8,
+            settings.getHomeGridColumns()
+        ) { value ->
+            settings.setHomeGridColumns(value)
+        }
+
+        addSlider(
+            content,
+            "Grid rows",
+            2,
+            8,
+            settings.getHomeGridRows()
+        ) { value ->
+            settings.setHomeGridRows(value)
+        }
+
         // APP DRAWER
 
         addSection(content, "APP DRAWER")

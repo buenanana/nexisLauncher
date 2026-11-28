@@ -97,22 +97,44 @@ class LauncherSettings(context: Context) {
         preferences.edit().putString("home_shortcuts_$page", array.toString()).apply()
     }
 
+    fun getHomeGridColumns(): Int {
+        return preferences.getInt("home_grid_columns", 4).coerceIn(2, 8)
+    }
+
+    fun setHomeGridColumns(columns: Int) {
+        preferences.edit()
+            .putInt("home_grid_columns", columns.coerceIn(2, 8))
+            .apply()
+    }
+
+    fun getHomeGridRows(): Int {
+        return preferences.getInt("home_grid_rows", 5).coerceIn(2, 8)
+    }
+
+    fun setHomeGridRows(rows: Int) {
+        preferences.edit()
+            .putInt("home_grid_rows", rows.coerceIn(2, 8))
+            .apply()
+    }
+
     fun addHomeShortcut(page: Int, packageName: String): Boolean {
-        val slots = getHomeShortcutGrid(page, 20)
+        val capacity = 64
+        val slots = getHomeShortcutGrid(page, capacity)
         if (slots.contains(packageName)) return false
         val empty = slots.indexOfFirst { it.isBlank() }
         if (empty < 0) return false
         slots[empty] = packageName
-        setHomeShortcutGrid(page, slots, 20)
+        setHomeShortcutGrid(page, slots, capacity)
         return true
     }
 
     fun removeHomeShortcut(page: Int, packageName: String) {
-        val slots = getHomeShortcutGrid(page, 20)
+        val capacity = 64
+        val slots = getHomeShortcutGrid(page, capacity)
         val index = slots.indexOf(packageName)
         if (index >= 0) {
             slots[index] = ""
-            setHomeShortcutGrid(page, slots, 20)
+            setHomeShortcutGrid(page, slots, capacity)
         }
     }
 
