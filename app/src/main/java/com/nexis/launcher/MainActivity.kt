@@ -190,14 +190,88 @@ class MainActivity : Activity() {
         }
     }
 
+    private lateinit var startupScreen: View
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         settings = LauncherSettings(this)
         NexisDesign.configure(this)
+        NexisDesign.configureSystemBars(this)
+
         appWidgetHost = AppWidgetHost(this, 1024)
         appWidgetManager = AppWidgetManager.getInstance(this)
 
+        window.setBackgroundDrawable(ColorDrawable(NexisDesign.backgroundColor))
+        startupScreen = createStartupScreen()
+        setContentView(startupScreen)
+
+        // Give Android time to draw the themed startup screen before doing heavier setup.
+        startupScreen.postDelayed({
+            initializeLauncherUi()
+        }, 300L)
+    }
+
+    private fun createStartupScreen(): View {
+        val container = FrameLayout(this).apply {
+            setBackgroundColor(NexisDesign.backgroundColor)
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+
+        val logo = TextView(this).apply {
+            text = "nexis"
+            textSize = 36f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.04f
+            gravity = Gravity.CENTER
+            setTextColor(NexisDesign.textColor)
+        }
+
+        val subtitle = TextView(this).apply {
+            text = "Preparing your space"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(NexisDesign.mutedTextColor)
+        }
+
+        val progress = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(
+                NexisDesign.accentColor
+            )
+        }
+
+        content.addView(logo)
+        content.addView(
+            subtitle,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        )
+        content.addView(
+            progress,
+            LinearLayout.LayoutParams(dp(30), dp(30)).apply {
+                topMargin = dp(28)
+            }
+        )
+
+        container.addView(
+            content,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        return container
+    }
+
+    private fun initializeLauncherUi() {
         currentPage = settings.getCurrentPage()
             .coerceIn(0, totalPages - 1)
 
@@ -260,6 +334,11 @@ class MainActivity : Activity() {
         }
 
         setContentView(root)
+        root.alpha = 0f
+        root.animate()
+            .alpha(1f)
+            .setDuration(NexisMotion.durationShort)
+            .start()
         updatePage()
     }
 
