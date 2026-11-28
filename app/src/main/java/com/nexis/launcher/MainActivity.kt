@@ -628,20 +628,36 @@ class MainActivity : Activity() {
                             startDragAndDrop(clip, View.DragShadowBuilder(this), packageName, 0)
                         }
                     }
+                    val appearance = settings.getFolderAppearance(folderId)
+                    val previewStyle = settings.getFolderPreviewStyle(folderId)
+                    val previewRadius = settings.getFolderCornerRadius(folderId)
+                    val previewOpacity = settings.getFolderOpacity(folderId)
+                    val previewColor = when (appearance) {
+                        1 -> Color.rgb(95, 105, 120)
+                        2 -> NexisDesign.selectedColor
+                        else -> Color.rgb(90, 96, 108)
+                    }
                     val preview = GridLayout(this).apply {
-                        columnCount = 2
-                        rowCount = 2
-                        background = rounded(Color.argb(45, 255, 255, 255), 12)
+                        columnCount = if (previewStyle == 1) 3 else if (previewStyle == 2) 1 else 2
+                        rowCount = if (previewStyle == 2) 1 else if (previewStyle == 1) 3 else 2
+                        background = rounded(
+                            Color.argb(previewOpacity * 150 / 100, Color.red(previewColor), Color.green(previewColor), Color.blue(previewColor)),
+                            previewRadius
+                        )
                         setPadding(dp(4), dp(4), dp(4), dp(4))
                     }
-                    settings.getFolderApps(folderId).take(4).forEach { appPackage ->
+                    val previewApps = settings.getFolderApps(folderId).take(
+                        if (previewStyle == 2) 1 else if (previewStyle == 1) 9 else 4
+                    )
+                    previewApps.forEach { appPackage ->
                         val appInfo = apps.firstOrNull { it.activityInfo.packageName == appPackage }
                         val previewIcon = if (appInfo != null) createAppIcon(appInfo) else ImageView(this)
                         previewIcon.scaleType = ImageView.ScaleType.FIT_CENTER
+                        val iconSize = if (previewStyle == 1) 14 else if (previewStyle == 2) 38 else 23
                         preview.addView(previewIcon, GridLayout.LayoutParams().apply {
-                            width = dp(23)
-                            height = dp(23)
-                            setMargins(dp(2), dp(2), dp(2), dp(2))
+                            width = dp(iconSize)
+                            height = dp(iconSize)
+                            setMargins(dp(1), dp(1), dp(1), dp(1))
                         })
                     }
                     folderItem.addView(preview, LinearLayout.LayoutParams(dp(56), dp(56)))
@@ -1112,10 +1128,24 @@ class MainActivity : Activity() {
     }
 
     private fun showFolder(folderId: String) {
+        val folderAppearance = settings.getFolderAppearance(folderId)
+        val folderOpacity = settings.getFolderOpacity(folderId)
+        val folderRadius = settings.getFolderCornerRadius(folderId)
+        val folderBaseColor = when (folderAppearance) {
+            1 -> Color.rgb(70, 80, 94)
+            2 -> NexisDesign.selectedColor
+            else -> NexisDesign.surfaceColor
+        }
+        val folderSurfaceColor = Color.argb(
+            folderOpacity * 255 / 100,
+            Color.red(folderBaseColor),
+            Color.green(folderBaseColor),
+            Color.blue(folderBaseColor)
+        )
         val folderPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(12))
-            background = rounded(NexisDesign.surfaceColor, NexisDesign.radiusLarge)
+            background = rounded(folderSurfaceColor, folderRadius)
         }
         val workspace = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1131,10 +1161,24 @@ class MainActivity : Activity() {
         var renderWorkspace: () -> Unit = {}
 
         fun removeFolderApp(packageName: String, moveToHome: Boolean, requestedTarget: Int? = null) {
-            val remaining = settings.getFolderApps(folderId).filterNot { it == packageName }
             val slots = settings.getHomeShortcutGrid(currentPage, 64)
             val folderIndex = slots.indexOf("folder:$folderId")
+            var homeTarget: Int? = null
 
+            if (moveToHome) {
+                val capacity = (settings.getHomeGridColumns() * settings.getHomeGridRows()).coerceAtMost(64)
+                homeTarget = requestedTarget?.takeIf {
+                    it in 0 until capacity && it != folderIndex && slots[it].isBlank()
+                } ?: (0 until capacity).firstOrNull {
+                    it != folderIndex && slots[it].isBlank()
+                }
+                if (homeTarget == null) {
+                    Toast.makeText(this, "No free home screen space. The app is still in the folder.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            }
+
+            val remaining = settings.getFolderApps(folderId).filterNot { it == packageName }
             if (remaining.size <= 1) {
                 if (folderIndex >= 0) slots[folderIndex] = remaining.firstOrNull().orEmpty()
                 settings.deleteFolder(folderId)
@@ -1142,23 +1186,7 @@ class MainActivity : Activity() {
                 settings.setFolderApps(folderId, remaining)
             }
 
-            if (moveToHome) {
-                val columns = settings.getHomeGridColumns()
-                val rows = settings.getHomeGridRows()
-                val capacity = (columns * rows).coerceAtMost(64)
-                val preferred = requestedTarget?.takeIf {
-                    it in 0 until capacity && it != folderIndex && slots[it].isBlank()
-                }
-                val target = preferred ?: (0 until capacity).firstOrNull {
-                    it != folderIndex && slots[it].isBlank()
-                }
-                if (target != null) {
-                    slots[target] = packageName
-                } else {
-                    Toast.makeText(this, "No free home screen space. The app was removed from the folder.", Toast.LENGTH_SHORT).show()
-                }
-            }
-
+            if (moveToHome && homeTarget != null) slots[homeTarget] = packageName
             settings.setHomeShortcutGrid(currentPage, slots, 64)
             if (remaining.size <= 1) {
                 dialog.dismiss()
@@ -1266,12 +1294,182 @@ class MainActivity : Activity() {
 
             workspace.addView(header)
             val subtitle = TextView(this).apply {
-                text = if (editing) "Drag apps to rearrange · Tap × to remove" else " "
+                text = if (editing) "Drag to rearrange · Drop below to move out" else " "
                 textSize = 11f
                 setTextColor(mutedColor)
                 setPadding(0, dp(2), 0, dp(8))
             }
             workspace.addView(subtitle)
+
+            if (editing) {
+                val tools = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                fun toolButton(label: String, action: () -> Unit) {
+                    val button = TextView(this).apply {
+                        text = label
+                        textSize = 12f
+                        NexisDesign.styleAction(this@MainActivity, this)
+                        setOnClickListener { action() }
+                    }
+                    tools.addView(button, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                        setMargins(dp(2), 0, dp(2), dp(6))
+                    })
+                }
+                toolButton("Grid size") {
+                    val panel = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(18), dp(8), dp(18), dp(8))
+                    }
+                    val columnPicker = NumberPicker(this).apply {
+                        minValue = 2
+                        maxValue = 5
+                        value = settings.getFolderGridColumns(folderId)
+                        wrapSelectorWheel = false
+                    }
+                    val rowPicker = NumberPicker(this).apply {
+                        minValue = 2
+                        maxValue = 5
+                        value = settings.getFolderGridRows(folderId)
+                        wrapSelectorWheel = false
+                    }
+                    panel.addView(NexisDesign.text(this, "Columns", 13f, textColor, true))
+                    panel.addView(columnPicker)
+                    panel.addView(NexisDesign.text(this, "Rows", 13f, textColor, true))
+                    panel.addView(rowPicker)
+                    AlertDialog.Builder(this)
+                        .setTitle("Folder grid size")
+                        .setView(panel)
+                        .setPositiveButton("Apply") { _, _ ->
+                            settings.setFolderGridSize(folderId, columnPicker.value, rowPicker.value)
+                            renderWorkspace()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .showNexis()
+                }
+                toolButton("Appearance") {
+                    val panel = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(18), dp(8), dp(18), dp(8))
+                    }
+                    val appearanceChoices = RadioGroup(this).apply {
+                        orientation = RadioGroup.VERTICAL
+                    }
+                    listOf("Standard", "Frosted", "Accent").forEachIndexed { index, label ->
+                        val option = RadioButton(this).apply {
+                            text = label
+                            setTextColor(textColor)
+                            id = View.generateViewId()
+                            tag = index
+                            isChecked = settings.getFolderAppearance(folderId) == index
+                        }
+                        appearanceChoices.addView(option)
+                    }
+                    val previewChoices = RadioGroup(this).apply {
+                        orientation = RadioGroup.VERTICAL
+                    }
+                    listOf("2 × 2 preview", "3 × 3 preview", "Single icon").forEachIndexed { index, label ->
+                        val option = RadioButton(this).apply {
+                            text = label
+                            setTextColor(textColor)
+                            id = View.generateViewId()
+                            tag = index
+                            isChecked = settings.getFolderPreviewStyle(folderId) == index
+                        }
+                        previewChoices.addView(option)
+                    }
+                    val radiusPicker = NumberPicker(this).apply {
+                        minValue = 10
+                        maxValue = 28
+                        value = settings.getFolderCornerRadius(folderId)
+                        wrapSelectorWheel = false
+                    }
+                    val opacityPicker = NumberPicker(this).apply {
+                        minValue = 50
+                        maxValue = 100
+                        value = settings.getFolderOpacity(folderId)
+                        wrapSelectorWheel = false
+                    }
+                    panel.addView(NexisDesign.text(this, "Background", 13f, textColor, true))
+                    panel.addView(appearanceChoices)
+                    panel.addView(NexisDesign.text(this, "Home screen preview", 13f, textColor, true))
+                    panel.addView(previewChoices)
+                    panel.addView(NexisDesign.text(this, "Corner radius", 13f, textColor, true))
+                    panel.addView(radiusPicker)
+                    panel.addView(NexisDesign.text(this, "Opacity (%)", 13f, textColor, true))
+                    panel.addView(opacityPicker)
+                    AlertDialog.Builder(this)
+                        .setTitle("Folder appearance")
+                        .setView(ScrollView(this).apply { addView(panel) })
+                        .setPositiveButton("Apply") { _, _ ->
+                            settings.setFolderAppearance(folderId, appearanceChoices.checkedRadioButtonId.let { id ->
+                                (panel.findViewById<RadioButton>(id)?.tag as? Int) ?: settings.getFolderAppearance(folderId)
+                            })
+                            settings.setFolderPreviewStyle(folderId, previewChoices.checkedRadioButtonId.let { id ->
+                                (panel.findViewById<RadioButton>(id)?.tag as? Int) ?: settings.getFolderPreviewStyle(folderId)
+                            })
+                            settings.setFolderCornerRadius(folderId, radiusPicker.value)
+                            settings.setFolderOpacity(folderId, opacityPicker.value)
+                            val updatedBase = when (settings.getFolderAppearance(folderId)) {
+                                1 -> Color.rgb(70, 80, 94)
+                                2 -> NexisDesign.selectedColor
+                                else -> NexisDesign.surfaceColor
+                            }
+                            val updatedOpacity = settings.getFolderOpacity(folderId) * 255 / 100
+                            folderPanel.background = rounded(
+                                Color.argb(updatedOpacity, Color.red(updatedBase), Color.green(updatedBase), Color.blue(updatedBase)),
+                                settings.getFolderCornerRadius(folderId)
+                            )
+                            renderWorkspace()
+                            updatePage()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .showNexis()
+                }
+                workspace.addView(tools)
+                val moveOut = TextView(this).apply {
+                    text = "↓   Move app to home screen"
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setTextColor(NexisDesign.accentColor)
+                    background = NexisDesign.interactiveSurface(
+                        this@MainActivity, NexisDesign.selectedColor, NexisDesign.radiusMedium
+                    )
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    setOnDragListener { _, event ->
+                        when (event.action) {
+                            android.view.DragEvent.ACTION_DRAG_STARTED ->
+                                event.clipDescription?.label == "nexis-folder-app"
+                            android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                                background = rounded(NexisDesign.handleColor, NexisDesign.radiusMedium)
+                                true
+                            }
+                            android.view.DragEvent.ACTION_DRAG_EXITED -> {
+                                background = NexisDesign.interactiveSurface(
+                                    this@MainActivity, NexisDesign.selectedColor, NexisDesign.radiusMedium
+                                )
+                                true
+                            }
+                            android.view.DragEvent.ACTION_DROP -> {
+                                val dragged = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                                if (dragged.isNotBlank()) removeFolderApp(dragged, true)
+                                true
+                            }
+                            android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                                background = NexisDesign.interactiveSurface(
+                                    this@MainActivity, NexisDesign.selectedColor, NexisDesign.radiusMedium
+                                )
+                                true
+                            }
+                            else -> true
+                        }
+                    }
+                }
+                workspace.addView(moveOut, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
+                ).apply { bottomMargin = dp(8) })
+            }
 
             val columns = settings.getFolderGridColumns(folderId).coerceIn(2, 5)
             val rows = settings.getFolderGridRows(folderId).coerceIn(2, 5)

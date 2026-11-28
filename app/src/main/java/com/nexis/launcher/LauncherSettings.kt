@@ -206,7 +206,16 @@ class LauncherSettings(context: Context) {
     }
 
     fun deleteFolder(id: String) {
-        preferences.edit().remove("folder_apps_$id").remove("folder_name_$id").apply()
+        preferences.edit()
+            .remove("folder_apps_$id")
+            .remove("folder_name_$id")
+            .remove("folder_columns_$id")
+            .remove("folder_rows_$id")
+            .remove("folder_appearance_$id")
+            .remove("folder_preview_style_$id")
+            .remove("folder_radius_$id")
+            .remove("folder_opacity_$id")
+            .apply()
     }
 
     fun getDockPackages(): List<String> {
@@ -283,6 +292,34 @@ class LauncherSettings(context: Context) {
     fun setFolderGridSize(id: String, columns: Int, rows: Int) {
         preferences.edit().putInt("folder_columns_$id", columns.coerceIn(2, 5))
             .putInt("folder_rows_$id", rows.coerceIn(2, 5)).apply()
+    }
+
+    fun getFolderAppearance(id: String): Int =
+        preferences.getInt("folder_appearance_$id", 0).coerceIn(0, 2)
+
+    fun setFolderAppearance(id: String, appearance: Int) {
+        preferences.edit().putInt("folder_appearance_$id", appearance.coerceIn(0, 2)).apply()
+    }
+
+    fun getFolderPreviewStyle(id: String): Int =
+        preferences.getInt("folder_preview_style_$id", 0).coerceIn(0, 2)
+
+    fun setFolderPreviewStyle(id: String, style: Int) {
+        preferences.edit().putInt("folder_preview_style_$id", style.coerceIn(0, 2)).apply()
+    }
+
+    fun getFolderCornerRadius(id: String): Int =
+        preferences.getInt("folder_radius_$id", 16).coerceIn(10, 28)
+
+    fun setFolderCornerRadius(id: String, radius: Int) {
+        preferences.edit().putInt("folder_radius_$id", radius.coerceIn(10, 28)).apply()
+    }
+
+    fun getFolderOpacity(id: String): Int =
+        preferences.getInt("folder_opacity_$id", 92).coerceIn(50, 100)
+
+    fun setFolderOpacity(id: String, opacity: Int) {
+        preferences.edit().putInt("folder_opacity_$id", opacity.coerceIn(50, 100)).apply()
     }
 
     fun getDockLabelsVisible(): Boolean =
