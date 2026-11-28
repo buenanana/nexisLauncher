@@ -280,8 +280,34 @@ class SettingsActivity : Activity() {
                     NexisMotion.configure(this)
                 }
 
-                addSection(content, "COMPONENT MOTION")
-                content.addView(NexisDesign.text(
+                val advancedContainer = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    visibility = View.GONE
+                }
+                val advancedToggle = TextView(this).apply {
+                    text = "Advanced settings  ▾"
+                    textSize = 14f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER_VERTICAL
+                    setTextColor(NexisDesign.textColor)
+                    setPadding(dp(16), dp(15), dp(16), dp(15))
+                    background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 16)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        val expanded = advancedContainer.visibility != View.VISIBLE
+                        advancedContainer.visibility = if (expanded) View.VISIBLE else View.GONE
+                        text = if (expanded) "Advanced settings  ▴" else "Advanced settings  ▾"
+                    }
+                }
+                content.addView(advancedToggle, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(12); bottomMargin = dp(8) })
+                content.addView(advancedContainer, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+                addSection(advancedContainer, "COMPONENT MOTION")
+                advancedContainer.addView(NexisDesign.text(
                     this,
                     "Fine-tune each part of nexis independently. Components inherit the global preset and speed until you change them here. Glide and Snap add directional motion, while Pop and Fade create lighter entrances.",
                     12f, NexisDesign.mutedTextColor
@@ -296,24 +322,24 @@ class SettingsActivity : Activity() {
                     NexisMotion.Component.OVERLAY to "Edit panels and overlays",
                     NexisMotion.Component.ICON to "App icons"
                 ).forEach { (component, label) ->
-                    addSection(content, label.uppercase())
-                    addChoiceSetting(content, "$label preset",
+                    addSection(advancedContainer, label.uppercase())
+                    addChoiceSetting(advancedContainer, "$label preset",
                         listOf("Smooth", "Spring", "Subtle", "Expressive", "Glide", "Pop", "Fade", "Snap"),
                         settings.getMotionPreset(component)) {
                         settings.setMotionPreset(component, it)
                         NexisMotion.configure(this)
                     }
-                    addSlider(content, "$label speed", 50, 150, settings.getMotionSpeed(component), 5) {
+                    addSlider(advancedContainer, "$label speed", 50, 150, settings.getMotionSpeed(component), 5) {
                         settings.setMotionSpeed(component, it)
                         NexisMotion.configure(this)
                     }
-                    addSwitch(content, "Enable $label animations", settings.getMotionComponentEnabled(component)) {
+                    addSwitch(advancedContainer, "Enable $label animations", settings.getMotionComponentEnabled(component)) {
                         settings.setMotionComponentEnabled(component, it)
                         NexisMotion.configure(this)
                     }
                 }
 
-                addSection(content, "LIVE PREVIEW")
+                addSection(advancedContainer, "LIVE PREVIEW")
                 val previewCard = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 18)
@@ -376,17 +402,17 @@ class SettingsActivity : Activity() {
                     }
                 }
                 previewCard.addView(previewButton)
-                content.addView(previewCard, LinearLayout.LayoutParams(
+                advancedContainer.addView(previewCard, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(10) })
 
-                addSection(content, "ABOUT")
-                content.addView(NexisDesign.text(
+                addSection(advancedContainer, "ABOUT")
+                advancedContainer.addView(NexisDesign.text(
                     this,
                     "Global motion sets the baseline. Component controls override it for individual areas, and your choices are saved automatically.",
                     13f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(8), 0, dp(8)) })
-                addActionRow(content, "Reset animation settings", "Restore the default smooth motion profile") {
+                addActionRow(advancedContainer, "Reset animation settings", "Restore the default smooth motion profile") {
                     settings.resetMotionSettings()
                     NexisMotion.configure(this)
                     showCategory("Animation Studio")

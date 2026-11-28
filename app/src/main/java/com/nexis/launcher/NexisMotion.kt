@@ -39,8 +39,14 @@ object NexisMotion {
 
     fun duration(base: Long, component: Component): Long {
         if (!enabled || preferences?.getBoolean("motion_${component.key}_enabled", true) == false) return 0L
-        val componentSpeed = preferences?.getInt("motion_${component.key}_speed", (speed * 100).toInt())
-            ?.coerceIn(50, 150)?.div(100f) ?: speed
+        val prefs = preferences
+        val componentSpeed = when {
+            prefs == null -> speed
+            prefs.contains("motion_speed") -> speed
+            prefs.contains("motion_${component.key}_speed") ->
+                prefs.getInt("motion_${component.key}_speed", 100).coerceIn(50, 150) / 100f
+            else -> 1f
+        }
         return (base * componentSpeed).toLong().coerceAtLeast(1L)
     }
 
@@ -81,8 +87,14 @@ object NexisMotion {
     }
 
     private fun interpolator(entering: Boolean, component: Component? = null): TimeInterpolator {
-        val selectedPreset = if (component == null) preset else
-            preferences?.getInt("motion_${component.key}_preset", preset)?.coerceIn(0, 7) ?: preset
+        val prefs = preferences
+        val selectedPreset = if (component == null || prefs?.contains("motion_preset") == true) {
+            preset
+        } else if (prefs?.contains("motion_${component.key}_preset") == true) {
+            prefs.getInt("motion_${component.key}_preset", 0).coerceIn(0, 7)
+        } else {
+            0
+        }
         return when (selectedPreset) {
             1 -> springEasing
             2 -> subtleEasing

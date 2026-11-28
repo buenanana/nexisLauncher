@@ -413,15 +413,19 @@ class LauncherSettings(context: Context) {
     fun setMotionSpeed(value: Int) { preferences.edit().putInt("motion_speed", value.coerceIn(50, 150)).apply() }
     fun getMotionEnabled(): Boolean = preferences.getBoolean("motion_enabled", true)
     fun setMotionEnabled(value: Boolean) { preferences.edit().putBoolean("motion_enabled", value).apply() }
-    fun getMotionPreset(component: NexisMotion.Component): Int =
-        preferences.getInt("motion_${component.key}_preset", getMotionPreset()).coerceIn(0, 7)
+    fun getMotionPreset(component: NexisMotion.Component): Int {
+        if (preferences.contains("motion_preset")) return getMotionPreset()
+        return preferences.getInt("motion_${component.key}_preset", 0).coerceIn(0, 7)
+    }
 
     fun setMotionPreset(component: NexisMotion.Component, value: Int) {
         preferences.edit().putInt("motion_${component.key}_preset", value.coerceIn(0, 7)).apply()
     }
 
-    fun getMotionSpeed(component: NexisMotion.Component): Int =
-        preferences.getInt("motion_${component.key}_speed", getMotionSpeed()).coerceIn(50, 150)
+    fun getMotionSpeed(component: NexisMotion.Component): Int {
+        if (preferences.contains("motion_speed")) return getMotionSpeed()
+        return preferences.getInt("motion_${component.key}_speed", 100).coerceIn(50, 150)
+    }
 
     fun setMotionSpeed(component: NexisMotion.Component, value: Int) {
         preferences.edit().putInt("motion_${component.key}_speed", value.coerceIn(50, 150)).apply()
