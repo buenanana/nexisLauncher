@@ -2572,7 +2572,9 @@ class MainActivity : Activity() {
                 MotionEvent.ACTION_MOVE -> {
                     if (drawerGestureActive) {
                         val distance = (event.rawY - handleStartY).coerceAtLeast(0f)
-                        updateDrawerDrag(distance)
+                        val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                        drawer.translationY = distance.coerceAtMost(height)
+                        drawer.alpha = 1f - (drawer.translationY / height) * 0.18f
                     }
                     true
                 }
