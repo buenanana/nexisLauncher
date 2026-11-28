@@ -40,11 +40,13 @@ class MainActivity : Activity() {
     private lateinit var emptyMessage: TextView
 
     private var currentPage = 0
+
     private val totalPages: Int
         get() = settings.getPageCount()
 
     private var drawerOpen = false
     private var navigatingPage = false
+    private var refreshOnResume = false
 
     private val animationDuration = 150L
 
@@ -114,6 +116,24 @@ class MainActivity : Activity() {
 
         setContentView(root)
         updatePage()
+    }
+
+    // REFRESH AFTER SETTINGS
+
+    override fun onResume() {
+        super.onResume()
+
+        if (refreshOnResume) {
+            refreshOnResume = false
+            recreate()
+        }
+    }
+
+    private fun openSettings() {
+        refreshOnResume = true
+        startActivity(
+            Intent(this, SettingsActivity::class.java)
+        )
     }
 
     // HOME SCREEN
@@ -416,6 +436,48 @@ class MainActivity : Activity() {
             setPadding(dp(14), 0, dp(14), 0)
         }
 
+        // SETTINGS BUTTON
+
+        val settingsButton = TextView(this).apply {
+            text = "⚙"
+            textSize = 24f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            background = rounded(panelColor, 14)
+            isClickable = true
+            isFocusable = true
+
+            setOnClickListener {
+                openSettings()
+            }
+        }
+
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        searchRow.addView(
+            search,
+            LinearLayout.LayoutParams(
+                0,
+                dp(48),
+                1f
+            )
+        )
+
+        val buttonParams = LinearLayout.LayoutParams(
+            dp(48),
+            dp(48)
+        ).apply {
+            marginStart = dp(9)
+        }
+
+        searchRow.addView(
+            settingsButton,
+            buttonParams
+        )
+
         appGrid = GridLayout(this).apply {
             columnCount = settings.getGridColumns()
             useDefaultMargins = false
@@ -492,7 +554,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            search,
+            searchRow,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(48)
