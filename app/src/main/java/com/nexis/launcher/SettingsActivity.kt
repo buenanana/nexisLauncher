@@ -388,7 +388,6 @@ class SettingsActivity : Activity() {
                     IconShapeMask.labels,
                     settings.getIconShape()) {
                     settings.setIconShape(it)
-                    refreshOnResume = true
                 }
                 addIconShapePreview(content)
 
