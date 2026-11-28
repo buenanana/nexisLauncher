@@ -1598,7 +1598,7 @@ class MainActivity : Activity() {
                             }
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                                 settings.setWidgetGridLayout(widgetId, column, row, columnSpan, rowSpan)
-                                updatePage()
+                                grid.post { updatePage() }
                                 return true
                             }
                         }
@@ -1668,7 +1668,7 @@ class MainActivity : Activity() {
                                 }
                                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                                     settings.setWidgetGridLayout(widgetId, column, row, columnSpan, rowSpan)
-                                    updatePage()
+                                    grid.post { updatePage() }
                                     return true
                                 }
                             }
