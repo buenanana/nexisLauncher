@@ -390,3 +390,4 @@ class LauncherSettings(context: Context) {
     fun getDrawerOpacity(): Int = preferences.getInt("drawer_opacity", 86).coerceIn(40, 100)
     fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply()
 }
+}
