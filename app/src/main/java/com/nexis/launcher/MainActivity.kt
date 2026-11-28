@@ -82,7 +82,7 @@ class MainActivity : Activity() {
     private var navigatingPage = false
     private var refreshOnResume = false
     private var drawerGestureActive = false
-    private var homeDrawerGestureIntent = false
+    private var drawerOpeningGesture = false
 
     private val animationDuration = NexisMotion.durationMedium
 
@@ -438,7 +438,7 @@ class MainActivity : Activity() {
         pageContainer.isLongClickable = true
 
         pageContainer.setOnLongClickListener {
-            if (!homeDrawerGestureIntent) showEditPanel()
+            if (!drawerOpeningGesture) showEditPanel()
             true
         }
 
@@ -1179,7 +1179,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 isLongClickable = true
                 setOnLongClickListener {
-                    if (!homeDrawerGestureIntent) showEditPanel()
+                    if (!drawerOpeningGesture) showEditPanel()
                     true
                 }
             }
@@ -1326,7 +1326,8 @@ class MainActivity : Activity() {
     }
 
     private fun showEditPanel() {
-        if (drawerOpen || editPanelOpen) return
+        // Never enter home editing while an upward drawer gesture is in progress.
+        if (drawerOpen || editPanelOpen || drawerOpeningGesture || drawerGestureActive) return
 
         editPanelOpen = true
         updatePage()
@@ -2975,7 +2976,7 @@ class MainActivity : Activity() {
                     startX = event.x
                     startY = event.y
                     tracking = true
-                    homeDrawerGestureIntent = false
+                    drawerOpeningGesture = false
                 }
 
                 MotionEvent.ACTION_MOVE -> {
@@ -2983,7 +2984,7 @@ class MainActivity : Activity() {
                         val dx = event.x - startX
                         val dy = event.y - startY
                         if (dy < -dp(2) && abs(dy) > abs(dx) * 1.1f) {
-                            homeDrawerGestureIntent = true
+                            drawerOpeningGesture = true
                             pageContainer.cancelLongPress()
                         }
 
@@ -3004,7 +3005,6 @@ class MainActivity : Activity() {
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     tracking = false
-                    homeDrawerGestureIntent = false
                 }
             }
 
@@ -3043,6 +3043,7 @@ class MainActivity : Activity() {
                             val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                             val progress = -dy / height
                             settleDrawer(progress >= drawerGestureThreshold(settings.getDrawerOpenSensitivity()))
+                            drawerOpeningGesture = false
                         } else if (abs(dx) > dp(35) && abs(dx) > abs(dy) * 1.2f) {
                             onSwipe(if (dx < 0) "left" else "right")
                         } else if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
@@ -3051,14 +3052,14 @@ class MainActivity : Activity() {
                     }
                     tracking = false
                     drawerTracking = false
-                    homeDrawerGestureIntent = false
+                    drawerOpeningGesture = false
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     if (drawerTracking) settleDrawer(false)
                     tracking = false
                     drawerTracking = false
-                    homeDrawerGestureIntent = false
+                    drawerOpeningGesture = false
                     return true
                 }
             }
