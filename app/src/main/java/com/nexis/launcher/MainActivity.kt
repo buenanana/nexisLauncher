@@ -7,6 +7,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
+import android.app.WallpaperManager
+import android.renderscript.Allocation
+import android.renderscript.Element
+import android.renderscript.RenderScript
+import android.renderscript.ScriptIntrinsicBlur
+import android.view.ViewOutlineProvider
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -42,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var emptyMessage: TextView
 
     private var currentPage = 0
+    private var blurredWallpaper: Bitmap? = null
 
     private val totalPages: Int
         get() = settings.getPageCount()
@@ -93,6 +105,8 @@ class MainActivity : Activity() {
         currentPage = settings.getCurrentPage()
             .coerceIn(0, totalPages - 1)
 
+        blurredWallpaper = createBlurredWallpaper()
+
         window.addFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
         )
@@ -130,6 +144,57 @@ class MainActivity : Activity() {
 
         setContentView(root)
         updatePage()
+    }
+
+    private fun createBlurredWallpaper(): Bitmap? {
+        var renderScript: RenderScript? = null
+        var input: Allocation? = null
+        var output: Allocation? = null
+        var blur: ScriptIntrinsicBlur? = null
+
+        return try {
+            val wallpaper = WallpaperManager.getInstance(this).drawable
+                ?: return null
+            val metrics = resources.displayMetrics
+            val width = (metrics.widthPixels / 4).coerceAtLeast(1)
+            val height = (metrics.heightPixels / 4).coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(
+                width,
+                height,
+                Bitmap.Config.ARGB_8888
+            )
+
+            Canvas(bitmap).also {
+                wallpaper.setBounds(0, 0, width, height)
+                wallpaper.draw(it)
+            }
+
+            renderScript = RenderScript.create(this)
+            input = Allocation.createFromBitmap(renderScript, bitmap)
+            output = Allocation.createTyped(renderScript, input.type)
+            blur = ScriptIntrinsicBlur.create(
+                renderScript,
+                Element.U8_4(renderScript)
+            )
+            blur.setRadius(18f)
+            blur.setInput(input)
+            blur.forEach(output)
+            output.copyTo(bitmap)
+
+            Bitmap.createScaledBitmap(
+                bitmap,
+                metrics.widthPixels,
+                metrics.heightPixels,
+                true
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            blur?.destroy()
+            output?.destroy()
+            input?.destroy()
+            renderScript?.destroy()
+        }
     }
 
     // REFRESH AFTER SETTINGS
@@ -226,8 +291,48 @@ class MainActivity : Activity() {
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = rounded(panelColor, 22)
             setPadding(dp(8), dp(10), dp(8), dp(10))
+
+            val wallpaperBlur = blurredWallpaper
+            if (wallpaperBlur != null) {
+                val dockHeight = dp(dockIconSize + 50)
+                val cropTop = (
+                    wallpaperBlur.height - dockHeight - dp(18)
+                ).coerceIn(0, wallpaperBlur.height - 1)
+                val cropHeight = (wallpaperBlur.height - cropTop)
+                    .coerceAtLeast(1)
+                val dockImage = Bitmap.createBitmap(
+                    wallpaperBlur,
+                    0,
+                    cropTop,
+                    wallpaperBlur.width,
+                    cropHeight
+                )
+                background = BitmapDrawable(resources, dockImage).apply {
+                    gravity = Gravity.FILL
+                }
+                foreground = rounded(
+                    Color.argb(82, 43, 47, 56),
+                    22
+                )
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(
+                        view: View,
+                        outline: android.graphics.Outline
+                    ) {
+                        outline.setRoundRect(
+                            0,
+                            0,
+                            view.width,
+                            view.height,
+                            dp(22).toFloat()
+                        )
+                    }
+                }
+            } else {
+                background = rounded(panelColor, 22)
+            }
         }
 
         findDockApps().forEach { info ->
@@ -699,9 +804,19 @@ class MainActivity : Activity() {
 
     private fun buildDrawer() {
         drawer = FrameLayout(this).apply {
-            setBackgroundColor(
-                Color.argb(218, 25, 28, 34)
-            )
+            val wallpaperBlur = blurredWallpaper
+            background = if (wallpaperBlur != null) {
+                LayerDrawable(
+                    arrayOf(
+                        BitmapDrawable(resources, wallpaperBlur).apply {
+                            gravity = Gravity.FILL
+                        },
+                        ColorDrawable(Color.argb(168, 25, 28, 34))
+                    )
+                )
+            } else {
+                ColorDrawable(Color.argb(218, 25, 28, 34))
+            }
         }
 
         val content = LinearLayout(this).apply {
