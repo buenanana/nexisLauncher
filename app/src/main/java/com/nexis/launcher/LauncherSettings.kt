@@ -234,7 +234,7 @@ class LauncherSettings(context: Context) {
     }
 
     fun getWidgetHeight(id: Int): Int =
-        preferences.getInt("widget_height_$id", 180).coerceIn(100, 360)
+        preferences.getInt("widget_height_$id", 180).coerceIn(100, 520)
 
     fun setWidgetHeight(id: Int, height: Int) {
         preferences.edit().putInt("widget_height_$id", height.coerceIn(100, 520)).apply()

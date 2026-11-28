@@ -1492,7 +1492,11 @@ class MainActivity : Activity() {
                                 return true
                             }
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                settings.setWidgetPosition(widgetId, lp.leftMargin, lp.topMargin)
+                                settings.setWidgetPosition(
+                                    widgetId,
+                                    (lp.leftMargin / resources.displayMetrics.density).toInt(),
+                                    (lp.topMargin / resources.displayMetrics.density).toInt()
+                                )
                                 return true
                             }
                         }
@@ -1505,7 +1509,7 @@ class MainActivity : Activity() {
                 hostView.setAppWidget(widgetId, info)
                 wrapper.addView(hostView, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    (height - if (editPanelOpen) dp(28) else 0).coerceAtLeast(dp(60))
+                    (height - if (editPanelOpen) dp(56) else 0).coerceAtLeast(dp(60))
                 ))
             } catch (_: Exception) {
                 wrapper.addView(TextView(this).apply {
@@ -1551,7 +1555,11 @@ class MainActivity : Activity() {
                                 return true
                             }
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                settings.setWidgetSize(widgetId, lp.width / resources.displayMetrics.density.toInt().coerceAtLeast(1), lp.height / resources.displayMetrics.density.toInt().coerceAtLeast(1))
+                                settings.setWidgetSize(
+                                    widgetId,
+                                    (lp.width / resources.displayMetrics.density).toInt(),
+                                    (lp.height / resources.displayMetrics.density).toInt()
+                                )
                                 return true
                             }
                         }
