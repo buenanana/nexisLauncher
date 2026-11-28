@@ -98,18 +98,7 @@ class MainActivity : Activity() {
 
     private val animationDuration = NexisMotion.durationMedium
 
-    private val apps: List<ResolveInfo> by lazy {
-        packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(
-                Intent.CATEGORY_LAUNCHER
-            ), 0
-        ).filter {
-            it.activityInfo.packageName != packageName &&
-            !settings.isAppHidden(it.activityInfo.packageName)
-        }.sortedBy {
-            appLabel(it).lowercase()
-        }
-    }
+    private var apps: List<ResolveInfo> = emptyList()
 
     private fun appLabel(info: ResolveInfo): String =
         appPresentation[info.activityInfo.packageName]?.label
@@ -121,25 +110,65 @@ class MainActivity : Activity() {
             ?: info.loadIcon(packageManager)
     }
 
-    private fun preloadAppPresentation() {
+    private fun loadAppCatalogAsync() {
         if (appPresentationReady) return
-        val snapshot = apps
         backgroundExecutor.execute {
-            val prepared = HashMap<String, AppPresentation>(snapshot.size)
-            snapshot.forEach { info ->
-                try {
-                    val packageName = info.activityInfo.packageName
-                    val label = info.loadLabel(packageManager).toString()
-                    val iconState = info.loadIcon(packageManager).constantState
-                    prepared[packageName] = AppPresentation(label, iconState)
-                } catch (error: Exception) {
-                    android.util.Log.w("NexisApps", "Unable to cache app metadata", error)
+            val discovered = try {
+                packageManager.queryIntentActivities(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+                    0
+                ).filter {
+                    it.activityInfo.packageName != packageName &&
+                        !settings.isAppHidden(it.activityInfo.packageName)
+                }.sortedBy {
+                    try { it.loadLabel(packageManager).toString().lowercase() }
+                    catch (_: Exception) { it.activityInfo.packageName.lowercase() }
                 }
+            } catch (error: Exception) {
+                android.util.Log.e("NexisApps", "Unable to discover applications", error)
+                emptyList()
             }
+
+            val prepared = HashMap<String, AppPresentation>(discovered.size)
+            discovered.forEach { info ->
+                val appPackage = info.activityInfo.packageName
+                val label = try {
+                    info.loadLabel(packageManager).toString()
+                } catch (_: Exception) {
+                    appPackage.substringAfterLast('.')
+                }
+                val iconState = try {
+                    info.loadIcon(packageManager).constantState
+                } catch (error: Exception) {
+                    android.util.Log.w("NexisApps", "Unable to cache icon for $appPackage", error)
+                    null
+                }
+                prepared[appPackage] = AppPresentation(label, iconState)
+            }
+
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
+                apps = discovered
                 appPresentation = prepared
                 appPresentationReady = true
+
+                // Rebuild only the app-dependent home content after the first frame.
+                // The startup path can now render the theme and layout without scanning apps.
+                if (::root.isInitialized && ::home.isInitialized) {
+                    val previousHome = home
+                    buildHome()
+                    root.removeView(previousHome)
+                    root.addView(
+                        home,
+                        0,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    updatePage()
+                }
+
                 if (::drawer.isInitialized && drawerOpen) {
                     drawerAppsBuilt = true
                     showApps(if (::search.isInitialized) search.text.toString() else "")
@@ -467,7 +496,7 @@ class MainActivity : Activity() {
             .setDuration(NexisMotion.durationShort)
             .start()
         updatePage()
-        preloadAppPresentation()
+        loadAppCatalogAsync()
     }
 
     private fun createBlurredWallpaper(): Bitmap? {
@@ -2660,6 +2689,14 @@ class MainActivity : Activity() {
     private fun buildDrawer() {
         drawer = FrameLayout(this).apply {
             background = createDrawerBackground()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height, dp(28).toFloat()
+                    )
+                }
+            }
+            clipToOutline = true
         }
 
         val content = LinearLayout(this).apply {
