@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.Intent
@@ -84,6 +85,14 @@ class MainActivity : Activity() {
             loadWallpaperBlurAsync(force = true)
         }
     }
+    private val packageChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_PACKAGE_REMOVED) return
+            if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+            refreshInstalledApps()
+        }
+    }
+    private var packageReceiverRegistered = false
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
@@ -415,6 +424,16 @@ class MainActivity : Activity() {
 
         settings = LauncherSettings(this)
         wallpaperManager = WallpaperManager.getInstance(this)
+        val packageFilter = android.content.IntentFilter(Intent.ACTION_PACKAGE_REMOVED).apply {
+            addDataScheme("package")
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(packageChangeReceiver, packageFilter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(packageChangeReceiver, packageFilter)
+        }
+        packageReceiverRegistered = true
         iconPackManager = IconPackManager(this).apply { load(settings.getSelectedIconPack()) }
         NexisMotion.configure(this)
         NexisDesign.configure(this)
@@ -648,6 +667,10 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (packageReceiverRegistered) {
+            try { unregisterReceiver(packageChangeReceiver) } catch (_: Exception) {}
+            packageReceiverRegistered = false
+        }
         backgroundExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -659,6 +682,8 @@ class MainActivity : Activity() {
 
         if (refreshOnResume) {
             refreshOnResume = false
+            // Keep the current home page when settings changes require a rebuild.
+            settings.setCurrentPage(currentPage)
             recreate()
         }
 
@@ -670,6 +695,16 @@ class MainActivity : Activity() {
             // including cases where the color listener does not fire.
             loadWallpaperBlurAsync()
         }
+    }
+
+    private fun refreshInstalledApps() {
+        if (!::settings.isInitialized) return
+        // Keep the page selected by the user while rebuilding app-backed home content.
+        currentPage = currentPage.coerceIn(0, totalPages - 1)
+        settings.setCurrentPage(currentPage)
+        appPresentationReady = false
+        drawerAppsBuilt = false
+        loadAppCatalogAsync()
     }
 
     private fun openSettings() {
