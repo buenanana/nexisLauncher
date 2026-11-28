@@ -125,21 +125,20 @@ object IconShapeMask {
             val save = canvas.save()
             canvas.clipPath(makePath(boundsRect, shape))
             if (background != null && foreground != null) {
-                background.bounds = boundsRect
-                foreground.bounds = boundsRect
-                background.draw(canvas)
-
-                // Adaptive icon artwork has a generous safe-zone margin.
-                // Enlarge only its foreground to better match legacy icons.
-                val foregroundScale = 1.45f
-                val insetX = (boundsRect.width() * (foregroundScale - 1f) / 2f).toInt()
-                val insetY = (boundsRect.height() * (foregroundScale - 1f) / 2f).toInt()
-                foreground.bounds = Rect(
+                // Scale both adaptive layers equally so the icon artwork fills
+                // more of the selected Nexis mask without changing its shape.
+                val layerScale = 1.5f
+                val insetX = (boundsRect.width() * (layerScale - 1f) / 2f).toInt()
+                val insetY = (boundsRect.height() * (layerScale - 1f) / 2f).toInt()
+                val scaledBounds = Rect(
                     boundsRect.left - insetX,
                     boundsRect.top - insetY,
                     boundsRect.right + insetX,
                     boundsRect.bottom + insetY
                 )
+                background.bounds = scaledBounds
+                foreground.bounds = scaledBounds
+                background.draw(canvas)
                 foreground.draw(canvas)
             } else {
                 original.bounds = boundsRect
