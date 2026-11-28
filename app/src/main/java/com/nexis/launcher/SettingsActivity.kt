@@ -4,6 +4,13 @@ import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.SweepGradient
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import android.graphics.Path
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -258,19 +265,62 @@ class SettingsActivity : Activity() {
     }
 
     private fun showColorEditor(label: String, key: String, currentColor: Int) {
-        val input = EditText(this).apply {
+        val wheel = ColorWheelView(this, currentColor)
+        val preview = View(this).apply {
+            background = NexisDesign.rounded(this@SettingsActivity, currentColor, 12)
+        }
+        val hexInput = EditText(this).apply {
             setSingleLine(true)
             hint = "#RRGGBB"
             setText(String.format("#%06X", 0xFFFFFF and currentColor))
             NexisDesign.styleInput(this@SettingsActivity, this)
         }
+        var syncing = false
+        fun updatePreview(color: Int, updateText: Boolean) {
+            preview.background = NexisDesign.rounded(this, color, 12)
+            if (updateText && !syncing) {
+                syncing = true
+                hexInput.setText(String.format("#%06X", 0xFFFFFF and color))
+                hexInput.setSelection(hexInput.text.length)
+                syncing = false
+            }
+        }
+        wheel.onColorChanged = { color -> updatePreview(color, true) }
+        hexInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (syncing) return
+                val raw = s?.toString()?.trim().orEmpty()
+                if (raw.matches(Regex("^#?[0-9a-fA-F]{6}$"))) {
+                    try {
+                        val parsed = Color.parseColor(if (raw.startsWith("#")) raw else "#$raw")
+                        wheel.setColor(parsed)
+                        updatePreview(parsed, false)
+                    } catch (_: IllegalArgumentException) {}
+                }
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
+        val previewRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(preview, LinearLayout.LayoutParams(dp(42), dp(42)))
+            addView(hexInput, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { marginStart = dp(12) })
+        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
-            addView(input)
+            addView(wheel, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(260)
+            ))
+            addView(previewRow, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) })
             addView(NexisDesign.text(
                 this@SettingsActivity,
-                "Enter a hex color such as #7AA6D8",
+                "Choose a shade on the wheel, or enter a hex value",
                 12f,
                 NexisDesign.mutedTextColor
             ).apply { setPadding(0, dp(8), 0, 0) })
@@ -279,12 +329,19 @@ class SettingsActivity : Activity() {
             .setTitle(label)
             .setView(container)
             .setNegativeButton("Cancel", null)
+            .setNeutralButton("Copy hex", null)
             .setPositiveButton("Apply", null)
             .create()
         dialog.setOnShowListener {
             NexisDesign.styleDialog(this, dialog)
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val hex = String.format("#%06X", 0xFFFFFF and wheel.selectedColor)
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Theme color", hex))
+                dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).text = "Copied"
+            }
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val raw = input.text.toString().trim()
+                val raw = hexInput.text.toString().trim()
                 val normalized = if (raw.startsWith("#")) raw else "#$raw"
                 try {
                     val parsed = Color.parseColor(normalized)
@@ -296,11 +353,125 @@ class SettingsActivity : Activity() {
                     dialog.dismiss()
                     buildSettings()
                 } catch (_: IllegalArgumentException) {
-                    input.error = "Enter a valid hex color"
+                    hexInput.error = "Enter a valid hex color"
                 }
             }
         }
         dialog.show()
+    }
+
+    private class ColorWheelView(
+        context: android.content.Context,
+        initialColor: Int
+    ) : View(context) {
+        private val hsv = FloatArray(3)
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val bounds = RectF()
+        var onColorChanged: ((Int) -> Unit)? = null
+        val selectedColor: Int get() = Color.HSVToColor(hsv)
+
+        init {
+            Color.colorToHSV(initialColor, hsv)
+            isFocusable = true
+            contentDescription = "Color wheel picker"
+        }
+
+        fun setColor(color: Int) {
+            Color.colorToHSV(color, hsv)
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val size = minOf(width, height).toFloat()
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = size * 0.39f
+            val stroke = size * 0.075f
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = stroke
+            paint.shader = SweepGradient(cx, cy, intArrayOf(
+                Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN,
+                Color.BLUE, Color.MAGENTA, Color.RED
+            ), null)
+            canvas.drawCircle(cx, cy, radius, paint)
+            paint.shader = null
+
+            val half = size * 0.235f
+            bounds.set(cx - half, cy - half, cx + half, cy + half)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.HSVToColor(floatArrayOf(hsv[0], 1f, 1f))
+            canvas.drawRoundRect(bounds, size * 0.025f, size * 0.025f, paint)
+
+            paint.shader = LinearGradient(
+                bounds.left, bounds.top, bounds.right, bounds.top,
+                Color.WHITE, Color.TRANSPARENT, Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(bounds, size * 0.025f, size * 0.025f, paint)
+            paint.shader = LinearGradient(
+                bounds.left, bounds.top, bounds.left, bounds.bottom,
+                Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(bounds, size * 0.025f, size * 0.025f, paint)
+            paint.shader = null
+
+            val selectorX = bounds.left + hsv[1] * bounds.width()
+            val selectorY = bounds.bottom - hsv[2] * bounds.height()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(2).toFloat()
+            paint.color = Color.WHITE
+            canvas.drawCircle(selectorX, selectorY, dp(7).toFloat(), paint)
+            paint.color = Color.BLACK
+            paint.strokeWidth = dp(1).toFloat()
+            canvas.drawCircle(selectorX, selectorY, dp(8).toFloat(), paint)
+
+            val angle = Math.toRadians(hsv[0].toDouble())
+            val ringX = cx + kotlin.math.cos(angle).toFloat() * radius
+            val ringY = cy + kotlin.math.sin(angle).toFloat() * radius
+            paint.style = Paint.Style.FILL
+            paint.color = Color.WHITE
+            canvas.drawCircle(ringX, ringY, stroke * 0.72f, paint)
+            paint.color = Color.HSVToColor(floatArrayOf(hsv[0], 1f, 1f))
+            canvas.drawCircle(ringX, ringY, stroke * 0.48f, paint)
+        }
+
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            val size = minOf(width, height).toFloat()
+            val cx = width / 2f
+            val cy = height / 2f
+            val dx = event.x - cx
+            val dy = event.y - cy
+            val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+            val radius = size * 0.39f
+            val half = size * 0.235f
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN,
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (distance in (radius - size * 0.09f)..(radius + size * 0.09f)) {
+                        hsv[0] = ((Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()).toFloat() + 360f) % 360f)
+                    } else if (kotlin.math.abs(dx) <= half && kotlin.math.abs(dy) <= half) {
+                        hsv[1] = ((dx + half) / (half * 2f)).coerceIn(0f, 1f)
+                        hsv[2] = (1f - (dy + half) / (half * 2f)).coerceIn(0f, 1f)
+                    }
+                    invalidate()
+                    onColorChanged?.invoke(selectedColor)
+                    return true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    performClick()
+                    return true
+                }
+            }
+            return true
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
+        }
+
+        private fun dp(value: Int): Int =
+            (value * resources.displayMetrics.density).toInt()
     }
 
     private fun addActionRow(parent: LinearLayout, title: String, subtitle: String, action: () -> Unit) {
