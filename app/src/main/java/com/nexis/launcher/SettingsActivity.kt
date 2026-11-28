@@ -408,6 +408,16 @@ class SettingsActivity : Activity() {
                     NexisDesign.configure(this)
                 }
 
+                addSlider(content, "Overall corner radius", 70, 140, settings.getInterfaceRadiusScale(), 5) {
+                    settings.setInterfaceRadiusScale(it)
+                    NexisDesign.configure(this)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Adjusts the roundness of shared Nexis surfaces while preserving your selected corner style. The new scale is applied as screens refresh.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(0), 0, dp(10)) })
+
                 addSection(content, "CUSTOM THEME")
                 content.addView(NexisDesign.text(
                     this,

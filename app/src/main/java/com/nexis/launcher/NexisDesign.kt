@@ -52,6 +52,8 @@ object NexisDesign {
     var homeBackgroundStyle: Int = 0
         private set
     private var cornerScale: Float = 1f
+    var interfaceRadiusScale: Int = 100
+        private set
 
     private val accents = intArrayOf(
         Color.rgb(180, 195, 215),
@@ -144,11 +146,13 @@ object NexisDesign {
         dockOpacity = prefs.getInt("dock_opacity", 82).coerceIn(40, 100)
         drawerOpacity = prefs.getInt("drawer_opacity", 86).coerceIn(40, 100)
         homeBackgroundStyle = prefs.getInt("home_background_style", 0).coerceIn(0, 1)
-        cornerScale = when (prefs.getInt("interface_corner_style", 1).coerceIn(0, 2)) {
+        interfaceRadiusScale = prefs.getInt("interface_radius_scale", 100).coerceIn(70, 140)
+        val presetScale = when (prefs.getInt("interface_corner_style", 1).coerceIn(0, 2)) {
             0 -> 0.76f
             2 -> 1.24f
             else -> 1f
         }
+        cornerScale = presetScale * (interfaceRadiusScale / 100f)
     }
 
     const val radiusSmall = 12

@@ -457,6 +457,9 @@ class LauncherSettings(context: Context) {
     fun getAccentPreset(): Int = preferences.getInt("accent_preset", 0).coerceIn(0, 5)
     fun setAccentPreset(value: Int) { preferences.edit().putInt("accent_preset", value.coerceIn(0, 5)).apply() }
 
+    fun getInterfaceRadiusScale(): Int = preferences.getInt("interface_radius_scale", 100).coerceIn(70, 140)
+    fun setInterfaceRadiusScale(value: Int) { preferences.edit().putInt("interface_radius_scale", value.coerceIn(70, 140)).apply() }
+
     fun getHomeBackgroundStyle(): Int = preferences.getInt("home_background_style", 0).coerceIn(0, 1)
     fun setHomeBackgroundStyle(value: Int) { preferences.edit().putInt("home_background_style", value.coerceIn(0, 1)).apply() }
 
