@@ -548,17 +548,28 @@ class MainActivity : Activity() {
                         } else {
                             findDockApps().map { it.activityInfo.packageName }.toMutableList()
                         }
-                        when {
-                            dockPackages.contains(packageName) -> Unit
-                            dockPackages.size >= settings.getDockIconCount() -> {
-                                Toast.makeText(this, "The dock is full. Increase its app limit in Settings.", Toast.LENGTH_SHORT).show()
-                            }
-                            else -> {
-                                dockPackages.add(packageName)
-                                settings.setDockPackages(dockPackages)
-                                recreate()
-                            }
+
+                        val sourceIndex = dockPackages.indexOf(packageName)
+                        if (sourceIndex >= 0) dockPackages.removeAt(sourceIndex)
+
+                        val columns = dockColumns.coerceAtLeast(1)
+                        val rows = dockRows.coerceAtLeast(1)
+                        val cellWidth = (dockGrid.width.toFloat() / columns).coerceAtLeast(1f)
+                        val cellHeight = (dockGrid.height.toFloat() / rows).coerceAtLeast(1f)
+                        val targetColumn = ((event.x - dock.paddingLeft) / cellWidth)
+                            .toInt().coerceIn(0, columns - 1)
+                        val targetRow = ((event.y - dock.paddingTop) / cellHeight)
+                            .toInt().coerceIn(0, rows - 1)
+                        val targetIndex = (targetRow * columns + targetColumn)
+                            .coerceIn(0, dockPackages.size)
+
+                        dockPackages.add(targetIndex, packageName)
+                        while (dockPackages.size > settings.getDockIconCount()) {
+                            dockPackages.removeAt(dockPackages.lastIndex)
                         }
+
+                        settings.setDockPackages(dockPackages)
+                        recreate()
                     }
                     true
                 }
