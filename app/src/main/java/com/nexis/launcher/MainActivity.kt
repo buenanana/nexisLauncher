@@ -1281,13 +1281,12 @@ class MainActivity : Activity() {
                     )
 
                     if (editPanelOpen) {
-                        val removeButton = TextView(this).apply {
-                            text = "×"
-                            textSize = 17f
-                            typeface = Typeface.DEFAULT_BOLD
-                            gravity = Gravity.CENTER
-                            setTextColor(Color.WHITE)
+                        val removeButton = ImageView(this).apply {
+                            setImageResource(R.drawable.ic_remove_app)
+                            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                             background = rounded(Color.argb(225, 150, 45, 55), 20)
+                            setPadding(dp(4), dp(4), dp(4), dp(4))
+                            contentDescription = "Remove app"
                             isClickable = true
                             isFocusable = true
                             setOnClickListener {
