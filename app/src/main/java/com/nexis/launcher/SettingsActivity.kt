@@ -97,6 +97,29 @@ class SettingsActivity : Activity() {
             settings.setHomeGridRows(value)
         }
 
+        // DOCK
+
+        addSection(content, "DOCK")
+
+        addSwitch(
+            content,
+            "Show app names",
+            settings.getDockLabelsVisible()
+        ) { checked ->
+            settings.setDockLabelsVisible(checked)
+        }
+
+        addSlider(
+            content,
+            "Dock icon scale",
+            60,
+            110,
+            settings.getDockIconScale(),
+            step = 5
+        ) { value ->
+            settings.setDockIconScale(value)
+        }
+
         // APP DRAWER
 
         addSection(content, "APP DRAWER")

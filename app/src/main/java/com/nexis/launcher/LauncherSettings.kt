@@ -156,6 +156,104 @@ class LauncherSettings(context: Context) {
         }
     }
 
+
+    // Home screen folders
+
+    fun createFolder(page: Int, firstPackage: String, secondPackage: String): String? {
+        val slots = getHomeShortcutGrid(page, 64)
+        val firstIndex = slots.indexOf(firstPackage)
+        val secondIndex = slots.indexOf(secondPackage)
+        if (firstIndex < 0 || secondIndex < 0 || firstIndex == secondIndex) return null
+        if (firstPackage.startsWith("folder:") || secondPackage.startsWith("folder:")) return null
+        val id = preferences.getInt("next_folder_id", 1)
+        preferences.edit().putInt("next_folder_id", id + 1)
+            .putString("folder_apps_$id", org.json.JSONArray(listOf(firstPackage, secondPackage)).toString())
+            .putString("folder_name_$id", "Folder").apply()
+        slots[firstIndex] = "folder:$id"
+        slots[secondIndex] = ""
+        setHomeShortcutGrid(page, slots, 64)
+        return id.toString()
+    }
+
+    fun getFolderApps(id: String): List<String> {
+        return try {
+            val array = org.json.JSONArray(preferences.getString("folder_apps_$id", "[]"))
+            (0 until array.length()).map { array.getString(it) }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun setFolderApps(id: String, packages: List<String>) {
+        preferences.edit().putString("folder_apps_$id", org.json.JSONArray(packages).toString()).apply()
+    }
+
+    fun getFolderName(id: String): String =
+        preferences.getString("folder_name_$id", "Folder") ?: "Folder"
+
+    fun setFolderName(id: String, name: String) {
+        preferences.edit().putString("folder_name_$id", name.trim().ifBlank { "Folder" }).apply()
+    }
+
+    fun addToFolder(id: String, packageName: String): Boolean {
+        val items = getFolderApps(id).toMutableList()
+        if (items.contains(packageName)) return false
+        items.add(packageName)
+        setFolderApps(id, items)
+        return true
+    }
+
+    fun removeFromFolder(id: String, packageName: String) {
+        setFolderApps(id, getFolderApps(id).filterNot { it == packageName })
+    }
+
+    fun deleteFolder(id: String) {
+        preferences.edit().remove("folder_apps_$id").remove("folder_name_$id").apply()
+    }
+
+    fun getDockPackages(): List<String> {
+        return try {
+            val array = org.json.JSONArray(preferences.getString("dock_packages", "[]"))
+            (0 until array.length()).map { array.getString(it) }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun setDockPackages(packages: List<String>) {
+        preferences.edit().putString("dock_packages", org.json.JSONArray(packages.distinct().take(6)).toString()).apply()
+    }
+
+    // Android home-screen widgets
+
+    fun getWidgetIds(page: Int): List<Int> {
+        return try {
+            val array = org.json.JSONArray(preferences.getString("home_widgets_$page", "[]"))
+            (0 until array.length()).map { array.getInt(it) }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun setWidgetIds(page: Int, ids: List<Int>) {
+        preferences.edit().putString("home_widgets_$page", org.json.JSONArray(ids).toString()).apply()
+    }
+
+    fun getWidgetHeight(id: Int): Int =
+        preferences.getInt("widget_height_$id", 180).coerceIn(100, 360)
+
+    fun setWidgetHeight(id: Int, height: Int) {
+        preferences.edit().putInt("widget_height_$id", height.coerceIn(100, 360)).apply()
+    }
+
+    fun getDockLabelsVisible(): Boolean =
+        preferences.getBoolean("dock_labels_visible", true)
+
+    fun setDockLabelsVisible(visible: Boolean) {
+        preferences.edit().putBoolean("dock_labels_visible", visible).apply()
+    }
+
+    fun getDockIconScale(): Int =
+        preferences.getInt("dock_icon_scale", 85).coerceIn(60, 110)
+
+    fun setDockIconScale(scale: Int) {
+        preferences.edit().putInt("dock_icon_scale", scale.coerceIn(60, 110)).apply()
+    }
+
     // Appearance
 
     fun getIconSize(): Int {

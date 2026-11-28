@@ -14,6 +14,9 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
 import android.app.WallpaperManager
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.renderscript.Allocation
 import android.renderscript.Element
 import android.renderscript.RenderScript
@@ -55,6 +58,14 @@ class MainActivity : Activity() {
 
     private var currentPage = 0
     private var blurredWallpaper: Bitmap? = null
+
+    private lateinit var appWidgetHost: AppWidgetHost
+    private lateinit var appWidgetManager: AppWidgetManager
+    private var pendingWidgetId = -1
+    private var pendingWidgetPage = 0
+    private val widgetBindRequest = 4202
+    private val widgetConfigureRequest = 4203
+    private var widgetHostListening = false
 
     private val wallpaperPermissionRequest = 4101
 
@@ -104,6 +115,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         settings = LauncherSettings(this)
+        appWidgetHost = AppWidgetHost(this, 1024)
+        appWidgetManager = AppWidgetManager.getInstance(this)
 
         currentPage = settings.getCurrentPage()
             .coerceIn(0, totalPages - 1)
@@ -239,6 +252,24 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        try {
+            appWidgetHost.startListening()
+            widgetHostListening = true
+        } catch (_: Exception) {
+            widgetHostListening = false
+        }
+    }
+
+    override fun onStop() {
+        if (widgetHostListening) {
+            try { appWidgetHost.stopListening() } catch (_: Exception) {}
+            widgetHostListening = false
+        }
+        super.onStop()
+    }
+
     // REFRESH AFTER SETTINGS
 
     override fun onResume() {
@@ -327,8 +358,8 @@ class MainActivity : Activity() {
         // DOCK
 
         val dockIconSize = (
-            settings.getIconSize() * 0.85f
-        ).toInt().coerceIn(32, 72)
+            settings.getIconSize() * settings.getDockIconScale() / 100f
+        ).toInt().coerceIn(28, 76)
 
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -404,6 +435,7 @@ class MainActivity : Activity() {
             val label = TextView(this).apply {
                 text = info.loadLabel(packageManager).toString()
                 textSize = 9f
+                visibility = if (settings.getDockLabelsVisible()) View.VISIBLE else View.GONE
                 setTextColor(textColor)
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -445,6 +477,14 @@ class MainActivity : Activity() {
     }
 
     private fun findDockApps(): List<ResolveInfo> {
+        val configured = settings.getDockPackages()
+        if (configured.isNotEmpty()) {
+            val selected = configured.mapNotNull { packageName ->
+                apps.firstOrNull { it.activityInfo.packageName == packageName }
+            }
+            if (selected.isNotEmpty()) return selected
+        }
+
         val preferred = listOf(
             "phone",
             "messages",
@@ -568,6 +608,58 @@ class MainActivity : Activity() {
             }
 
             if (packageName.isNotBlank()) {
+                if (packageName.startsWith("folder:")) {
+                    val folderId = packageName.substringAfter(":")
+                    val folderItem = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(dp(2), dp(4), dp(2), dp(4))
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener { showFolder(folderId) }
+                        setOnLongClickListener {
+                            val clip = ClipData.newPlainText("nexis-shortcut", packageName)
+                            startDragAndDrop(clip, View.DragShadowBuilder(this), packageName, 0)
+                        }
+                    }
+                    val folderIcon = TextView(this).apply {
+                        text = "▦"
+                        textSize = 43f
+                        gravity = Gravity.CENTER
+                        setTextColor(textColor)
+                    }
+                    folderItem.addView(folderIcon, LinearLayout.LayoutParams(dp(56), dp(56)))
+                    val folderLabel = TextView(this).apply {
+                        text = settings.getFolderName(folderId)
+                        textSize = 10f
+                        setTextColor(textColor)
+                        gravity = Gravity.CENTER
+                        maxLines = 2
+                        ellipsize = TextUtils.TruncateAt.END
+                    }
+                    folderItem.addView(folderLabel)
+                    cell.addView(folderItem, FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    ))
+                    if (editPanelOpen) {
+                        val removeButton = TextView(this).apply {
+                            text = "×"
+                            textSize = 17f
+                            typeface = Typeface.DEFAULT_BOLD
+                            gravity = Gravity.CENTER
+                            setTextColor(Color.WHITE)
+                            background = rounded(Color.argb(225, 150, 45, 55), 20)
+                            setOnClickListener {
+                                slots[index] = ""
+                                settings.deleteFolder(folderId)
+                                settings.setHomeShortcutGrid(currentPage, slots, 64)
+                                updatePage()
+                            }
+                        }
+                        cell.addView(removeButton, FrameLayout.LayoutParams(dp(25), dp(25), Gravity.TOP or Gravity.END))
+                    }
+                } else {
                 val info = apps.firstOrNull {
                     it.activityInfo.packageName == packageName
                 }
@@ -645,6 +737,7 @@ class MainActivity : Activity() {
                         )
                     }
                 }
+                }
             } else if (editPanelOpen) {
                 val addHint = TextView(this).apply {
                     text = "+\nAdd app"
@@ -684,13 +777,35 @@ class MainActivity : Activity() {
                         val source = slots.indexOf(draggedPackage)
                         if (source >= 0 && source != index) {
                             val destinationPackage = slots[index]
-                            slots[index] = draggedPackage
-                            slots[source] = destinationPackage
-                            settings.setHomeShortcutGrid(
-                                currentPage,
-                                slots,
-                                64
-                            )
+                            when {
+                                destinationPackage.isBlank() -> {
+                                    slots[index] = draggedPackage
+                                    slots[source] = ""
+                                }
+                                destinationPackage.startsWith("folder:") -> {
+                                    val folderId = destinationPackage.substringAfter(":")
+                                    if (draggedPackage.startsWith("folder:")) {
+                                        val sourceId = draggedPackage.substringAfter(":")
+                                        settings.getFolderApps(sourceId).forEach { settings.addToFolder(folderId, it) }
+                                        settings.deleteFolder(sourceId)
+                                    } else settings.addToFolder(folderId, draggedPackage)
+                                    slots[source] = ""
+                                }
+                                draggedPackage.startsWith("folder:") -> {
+                                    val folderId = draggedPackage.substringAfter(":")
+                                    settings.addToFolder(folderId, destinationPackage)
+                                    slots[index] = draggedPackage
+                                    slots[source] = ""
+                                }
+                                else -> {
+                                    val folderId = settings.createFolder(currentPage, draggedPackage, destinationPackage)
+                                    if (folderId != null) {
+                                        slots[index] = "folder:$folderId"
+                                        slots[source] = ""
+                                    }
+                                }
+                            }
+                            settings.setHomeShortcutGrid(currentPage, slots, 64)
                             updatePage()
                         }
                         true
@@ -743,8 +858,27 @@ class MainActivity : Activity() {
             }
         }
 
-        pageContainer.addView(
+        val pageContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        pageContent.addView(
+            buildWidgetSection(),
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        pageContent.addView(
             grid,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+        pageContainer.addView(
+            pageContent,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -761,7 +895,7 @@ class MainActivity : Activity() {
             }
         )
 
-        if (slots.take(capacity).none { it.isNotBlank() } && !editPanelOpen) {
+        if (slots.take(capacity).none { it.isNotBlank() } && !editPanelOpen && settings.getWidgetIds(currentPage).isEmpty()) {
             val empty = TextView(this).apply {
                 text = "Long-press an app in the drawer\nto add it here"
                 textSize = 12f
@@ -836,6 +970,14 @@ class MainActivity : Activity() {
             showAppPicker(null)
         }
 
+        addEditOption(options, "▣", "Widgets") {
+            showWidgetPicker()
+        }
+
+        addEditOption(options, "▤", "Dock") {
+            showDockManager()
+        }
+
         addEditOption(options, "▦", "Pages") {
             showPageManager()
         }
@@ -848,7 +990,7 @@ class MainActivity : Activity() {
             options,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(88)
+                dp(94)
             )
         )
 
@@ -992,6 +1134,337 @@ class MainActivity : Activity() {
                 }
             }
             .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showFolder(folderId: String) {
+        if (editPanelOpen) {
+            AlertDialog.Builder(this)
+                .setTitle(settings.getFolderName(folderId))
+                 .setItems(arrayOf("Rename folder", "Add apps", "Remove apps", "Dissolve folder")) { _, choice ->
+                    when (choice) {
+                        0 -> {
+                            val input = EditText(this).apply {
+                                setText(settings.getFolderName(folderId))
+                                setSingleLine(true)
+                            }
+                            AlertDialog.Builder(this)
+                                .setTitle("Rename folder")
+                                .setView(input)
+                                .setPositiveButton("Save") { _, _ ->
+                                    settings.setFolderName(folderId, input.text.toString())
+                                    updatePage()
+                                }
+                                .setNegativeButton("Cancel", null)
+                                .show()
+                        }
+                        1 -> {
+                            val available = apps.filterNot { settings.getFolderApps(folderId).contains(it.activityInfo.packageName) }
+                            AlertDialog.Builder(this)
+                                .setTitle("Add to folder")
+                                .setItems(available.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, selected ->
+                                    settings.addToFolder(folderId, available[selected].activityInfo.packageName)
+                                    updatePage()
+                                }
+                                .setNegativeButton("Cancel", null)
+                                .show()
+                        }
+                        2 -> {
+                            val contents = settings.getFolderApps(folderId)
+                            val labels = contents.map { packageName ->
+                                apps.firstOrNull { it.activityInfo.packageName == packageName }
+                                    ?.loadLabel(packageManager)?.toString() ?: packageName
+                            }
+                            AlertDialog.Builder(this)
+                                .setTitle("Remove from folder")
+                                .setItems(labels.toTypedArray()) { _, selected ->
+                                    settings.removeFromFolder(folderId, contents[selected])
+                                    updatePage()
+                                }
+                                .setNegativeButton("Done", null)
+                                .show()
+                        }
+                        3 -> {
+                            val slots = settings.getHomeShortcutGrid(currentPage, 64)
+                            val folderToken = "folder:$folderId"
+                            val folderIndex = slots.indexOf(folderToken)
+                            val contents = settings.getFolderApps(folderId)
+                            if (folderIndex >= 0 && contents.isNotEmpty()) {
+                                slots[folderIndex] = contents.first()
+                                contents.drop(1).forEach { packageName ->
+                                    val empty = slots.indexOfFirst { it.isBlank() }
+                                    if (empty >= 0) slots[empty] = packageName
+                                }
+                                settings.setHomeShortcutGrid(currentPage, slots, 64)
+                            }
+                            settings.deleteFolder(folderId)
+                            updatePage()
+                        }
+                    }
+                }
+                .setNegativeButton("Done", null)
+                .show()
+            return
+        }
+
+        val contents = settings.getFolderApps(folderId)
+        val available = contents.mapNotNull { packageName ->
+            apps.firstOrNull { it.activityInfo.packageName == packageName }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(settings.getFolderName(folderId))
+            .setItems(available.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, selected ->
+                launchApp(available[selected])
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showDockManager() {
+        val installed = apps
+        val current = settings.getDockPackages().ifEmpty { findDockApps().map { it.activityInfo.packageName } }.toMutableList()
+        val labels = installed.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        val checked = BooleanArray(installed.size) { current.contains(installed[it].activityInfo.packageName) }
+        AlertDialog.Builder(this)
+            .setTitle("Choose dock apps (up to 6)")
+            .setMultiChoiceItems(labels, checked) { dialog, which, isChecked ->
+                val packageName = installed[which].activityInfo.packageName
+                if (isChecked) {
+                    if (current.size >= 6) {
+                        (dialog as AlertDialog).listView.setItemChecked(which, false)
+                        Toast.makeText(this, "The dock supports up to 6 apps", Toast.LENGTH_SHORT).show()
+                    } else if (!current.contains(packageName)) current.add(packageName)
+                } else current.remove(packageName)
+            }
+            .setPositiveButton("Save") { _, _ ->
+                settings.setDockPackages(current)
+                recreate()
+            }
+            .setNeutralButton("Reorder") { _, _ -> showDockOrderDialog(current) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showDockOrderDialog(packages: MutableList<String>) {
+        val valid = packages.filter { packageName -> apps.any { it.activityInfo.packageName == packageName } }.toMutableList()
+        val labels = valid.map { packageName ->
+            apps.first { it.activityInfo.packageName == packageName }.loadLabel(packageManager).toString()
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Dock order")
+            .setItems(labels) { _, selected ->
+                val packageName = valid[selected]
+                AlertDialog.Builder(this)
+                    .setTitle(labels[selected])
+                    .setItems(arrayOf("Move left", "Move right", "Remove")) { _, action ->
+                        when (action) {
+                            0 -> if (selected > 0) java.util.Collections.swap(valid, selected, selected - 1)
+                            1 -> if (selected < valid.lastIndex) java.util.Collections.swap(valid, selected, selected + 1)
+                            2 -> valid.removeAt(selected)
+                        }
+                        settings.setDockPackages(valid)
+                        showDockOrderDialog(valid)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            .setPositiveButton("Done") { _, _ ->
+                settings.setDockPackages(valid)
+                recreate()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showWidgetPicker() {
+        val providers = appWidgetManager.installedProviders
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+        if (providers.isEmpty()) {
+            Toast.makeText(this, "No widgets are available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = providers.map { info ->
+            "${info.loadLabel(packageManager)}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Add widget")
+            .setItems(labels) { _, selected ->
+                pendingWidgetPage = currentPage
+                pendingWidgetId = appWidgetHost.allocateAppWidgetId()
+                val provider = providers[selected]
+                if (appWidgetManager.bindAppWidgetIdIfAllowed(pendingWidgetId, provider.provider)) {
+                    finishWidgetBinding()
+                } else {
+                    val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.provider)
+                    try {
+                        startActivityForResult(bindIntent, widgetBindRequest)
+                    } catch (_: Exception) {
+                        appWidgetHost.deleteAppWidgetId(pendingWidgetId)
+                        pendingWidgetId = -1
+                        Toast.makeText(this, "Unable to add this widget", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun finishWidgetBinding() {
+        if (pendingWidgetId < 0) return
+        val info = appWidgetManager.getAppWidgetInfo(pendingWidgetId)
+        if (info?.configure != null) {
+            val configureIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                .setComponent(info.configure)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
+            try {
+                startActivityForResult(configureIntent, widgetConfigureRequest)
+            } catch (_: Exception) {
+                savePendingWidget()
+            }
+        } else savePendingWidget()
+    }
+
+    private fun savePendingWidget() {
+        if (pendingWidgetId < 0) return
+        val ids = settings.getWidgetIds(pendingWidgetPage).toMutableList()
+        if (!ids.contains(pendingWidgetId)) ids.add(pendingWidgetId)
+        settings.setWidgetIds(pendingWidgetPage, ids)
+        val info = appWidgetManager.getAppWidgetInfo(pendingWidgetId)
+        if (info != null) {
+            val defaultHeight = (info.minHeight / resources.displayMetrics.density).toInt().coerceIn(120, 280)
+            settings.setWidgetHeight(pendingWidgetId, defaultHeight)
+        }
+        pendingWidgetId = -1
+        currentPage = pendingWidgetPage
+        settings.setCurrentPage(currentPage)
+        updatePage()
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            widgetBindRequest -> {
+                if (resultCode == RESULT_OK) finishWidgetBinding()
+                else if (pendingWidgetId >= 0) {
+                    appWidgetHost.deleteAppWidgetId(pendingWidgetId)
+                    pendingWidgetId = -1
+                }
+            }
+            widgetConfigureRequest -> {
+                if (resultCode == RESULT_OK) savePendingWidget()
+                else if (pendingWidgetId >= 0) {
+                    appWidgetHost.deleteAppWidgetId(pendingWidgetId)
+                    pendingWidgetId = -1
+                }
+            }
+        }
+    }
+
+    private fun buildWidgetSection(): LinearLayout {
+        val section = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (settings.getWidgetIds(currentPage).isEmpty()) View.GONE else View.VISIBLE
+        }
+        settings.getWidgetIds(currentPage).forEach { widgetId ->
+            val info = appWidgetManager.getAppWidgetInfo(widgetId) ?: return@forEach
+            val wrapper = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(Color.argb(38, 255, 255, 255), 18)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            }
+            if (editPanelOpen) {
+                val controls = TextView(this).apply {
+                    text = "${info.loadLabel(packageManager)}  ·  Manage"
+                    textSize = 11f
+                    setTextColor(textColor)
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(5), dp(10), dp(5))
+                    setOnClickListener { showWidgetOptions(widgetId) }
+                }
+                wrapper.addView(controls, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(30)
+                ))
+            }
+            try {
+                val hostView = appWidgetHost.createView(this, widgetId, info)
+                hostView.setAppWidget(widgetId, info)
+                hostView.setOnLongClickListener {
+                    if (editPanelOpen) showWidgetOptions(widgetId)
+                    else showEditPanel()
+                    true
+                }
+                wrapper.addView(hostView, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(settings.getWidgetHeight(widgetId))
+                ))
+            } catch (_: Exception) {
+                val unavailable = TextView(this).apply {
+                    text = "Widget unavailable"
+                    setTextColor(textColor)
+                    gravity = Gravity.CENTER
+                }
+                wrapper.addView(unavailable, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
+                ))
+            }
+            val params = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            params.setMargins(0, dp(4), 0, dp(4))
+            section.addView(wrapper, params)
+        }
+        return section
+    }
+
+    private fun showWidgetOptions(widgetId: Int) {
+        val ids = settings.getWidgetIds(currentPage).toMutableList()
+        val index = ids.indexOf(widgetId)
+        if (index < 0) return
+        AlertDialog.Builder(this)
+            .setTitle("Widget options")
+            .setItems(arrayOf("Move up", "Move down", "Resize", "Remove widget")) { _, choice ->
+                when (choice) {
+                    0 -> if (index > 0) {
+                        java.util.Collections.swap(ids, index, index - 1)
+                        settings.setWidgetIds(currentPage, ids)
+                        updatePage()
+                    }
+                    1 -> if (index < ids.lastIndex) {
+                        java.util.Collections.swap(ids, index, index + 1)
+                        settings.setWidgetIds(currentPage, ids)
+                        updatePage()
+                    }
+                    2 -> {
+                        val sizes = arrayOf("Compact", "Medium", "Large", "Extra large")
+                        val heights = intArrayOf(120, 170, 230, 290)
+                        val current = heights.indices.minByOrNull {
+                            kotlin.math.abs(heights[it] - settings.getWidgetHeight(widgetId))
+                        } ?: 1
+                        AlertDialog.Builder(this)
+                            .setTitle("Widget height")
+                            .setSingleChoiceItems(sizes, current) { dialog, selected ->
+                                settings.setWidgetHeight(widgetId, heights[selected])
+                                dialog.dismiss()
+                                updatePage()
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                    3 -> AlertDialog.Builder(this)
+                        .setTitle("Remove widget?")
+                        .setMessage("This removes the widget from this home screen.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Remove") { _, _ ->
+                            settings.setWidgetIds(currentPage, ids.filterNot { it == widgetId })
+                            appWidgetHost.deleteAppWidgetId(widgetId)
+                            updatePage()
+                        }
+                        .show()
+                }
+            }
+            .setNegativeButton("Done", null)
             .show()
     }
 
