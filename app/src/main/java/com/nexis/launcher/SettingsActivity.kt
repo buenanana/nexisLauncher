@@ -568,7 +568,7 @@ class SettingsActivity : Activity() {
     }
 
 
-    private fun AlertDialog.Builder.showNexis(): AlertDialog {
+    private fun android.app.AlertDialog.Builder.showNexis(): android.app.AlertDialog {
         val dialog = create()
         dialog.setOnShowListener {
             NexisDesign.styleDialog(this@SettingsActivity, dialog)
