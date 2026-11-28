@@ -5,6 +5,8 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
 import android.content.ClipData
 import android.content.ClipDescription
@@ -15,6 +17,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetHost
@@ -40,6 +43,7 @@ import android.text.TextWatcher
 import android.text.Editable
 import android.text.TextUtils
 import kotlin.math.abs
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
@@ -48,6 +52,14 @@ class MainActivity : Activity() {
     private val mutedColor: Int get() = NexisDesign.mutedTextColor
 
     private lateinit var settings: LauncherSettings
+
+    private val backgroundExecutor = Executors.newFixedThreadPool(2)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private data class AppPresentation(val label: String, val iconState: Drawable.ConstantState?)
+    private var appPresentation: Map<String, AppPresentation> = emptyMap()
+    private var appPresentationReady = false
+    private var drawerAppsBuilt = false
+    private var dockView: FrameLayout? = null
 
     private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
@@ -95,9 +107,122 @@ class MainActivity : Activity() {
             it.activityInfo.packageName != packageName &&
             !settings.isAppHidden(it.activityInfo.packageName)
         }.sortedBy {
-            it.loadLabel(packageManager).toString().lowercase()
+            appLabel(it).lowercase()
         }
     }
+
+    private fun appLabel(info: ResolveInfo): String =
+        appPresentation[info.activityInfo.packageName]?.label
+            ?: info.loadLabel(packageManager).toString()
+
+    private fun appIcon(info: ResolveInfo): Drawable {
+        val cached = appPresentation[info.activityInfo.packageName]?.iconState
+        return cached?.newDrawable(resources)?.mutate()
+            ?: info.loadIcon(packageManager)
+    }
+
+    private fun preloadAppPresentation() {
+        if (appPresentationReady) return
+        val snapshot = apps
+        backgroundExecutor.execute {
+            val prepared = HashMap<String, AppPresentation>(snapshot.size)
+            snapshot.forEach { info ->
+                try {
+                    val packageName = info.activityInfo.packageName
+                    val label = info.loadLabel(packageManager).toString()
+                    val iconState = info.loadIcon(packageManager).constantState
+                    prepared[packageName] = AppPresentation(label, iconState)
+                } catch (error: Exception) {
+                    android.util.Log.w("NexisApps", "Unable to cache app metadata", error)
+                }
+            }
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                appPresentation = prepared
+                appPresentationReady = true
+                if (::drawer.isInitialized && drawerOpen) {
+                    drawerAppsBuilt = true
+                    showApps(if (::search.isInitialized) search.text.toString() else "")
+                }
+            }
+        }
+    }
+
+    private fun loadWallpaperBlurAsync() {
+        backgroundExecutor.execute {
+            val result = createBlurredWallpaper()
+            mainHandler.post {
+                if (isFinishing || isDestroyed || result == null) return@post
+                blurredWallpaper = result
+                updateBlurredSurfaces()
+            }
+        }
+    }
+
+    private fun createDrawerBackground(): Drawable {
+        val wallpaperBlur = blurredWallpaper
+        return if (wallpaperBlur != null) {
+            LayerDrawable(
+                arrayOf(
+                    BitmapDrawable(resources, wallpaperBlur).apply { gravity = Gravity.FILL },
+                    ColorDrawable(Color.argb(
+                        (NexisDesign.drawerOpacity * 2.55f).toInt(),
+                        Color.red(NexisDesign.backgroundColor),
+                        Color.green(NexisDesign.backgroundColor),
+                        Color.blue(NexisDesign.backgroundColor)
+                    ))
+                )
+            )
+        } else {
+            ColorDrawable(Color.argb(
+                (NexisDesign.drawerOpacity * 2.55f).toInt(),
+                Color.red(NexisDesign.backgroundColor),
+                Color.green(NexisDesign.backgroundColor),
+                Color.blue(NexisDesign.backgroundColor)
+            ))
+        }
+    }
+
+    private fun applyDockBackground(dock: FrameLayout, iconSize: Int) {
+        when (NexisDesign.dockStyle) {
+            0 -> {
+                val wallpaperBlur = blurredWallpaper
+                if (wallpaperBlur != null) {
+                    val targetHeight = dp(iconSize + 50)
+                    val screenHeight = resources.displayMetrics.heightPixels.coerceAtLeast(1)
+                    val cropHeight = (targetHeight * wallpaperBlur.height / screenHeight)
+                        .coerceIn(1, wallpaperBlur.height)
+                    val cropTop = (wallpaperBlur.height - cropHeight).coerceAtLeast(0)
+                    val dockImage = Bitmap.createBitmap(
+                        wallpaperBlur, 0, cropTop, wallpaperBlur.width, cropHeight
+                    )
+                    val blurredLayer = BitmapDrawable(resources, dockImage).apply {
+                        gravity = Gravity.FILL
+                    }
+                    val glassTint = ColorDrawable(
+                        Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(), 43, 47, 56)
+                    )
+                    dock.background = LayerDrawable(arrayOf(blurredLayer, glassTint))
+                } else {
+                    dock.background = rounded(
+                        Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
+                            Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), 22
+                    )
+                }
+            }
+            1 -> dock.background = rounded(
+                Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
+                    Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), 22
+            )
+            else -> dock.background = ColorDrawable(Color.TRANSPARENT)
+        }
+    }
+
+    private fun updateBlurredSurfaces() {
+        if (::drawer.isInitialized) drawer.background = createDrawerBackground()
+        dockView?.let { dock -> applyDockBackground(dock, settings.getIconSize()) }
+    }
+
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -156,6 +281,7 @@ class MainActivity : Activity() {
     private fun settleDrawer(open: Boolean) {
         val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
         drawer.animate().cancel()
+        drawer.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         drawerOpen = open
         if (open) drawer.visibility = View.VISIBLE
         NexisMotion.enter(drawer)
@@ -168,6 +294,7 @@ class MainActivity : Activity() {
                     drawer.translationY = 0f
                     drawer.alpha = 1f
                 }
+                drawer.setLayerType(View.LAYER_TYPE_NONE, null)
             }
             .start()
     }
@@ -183,7 +310,7 @@ class MainActivity : Activity() {
 
     private fun createAppIcon(info: ResolveInfo): ImageView {
         return ImageView(this).apply {
-            setImageDrawable(info.loadIcon(packageManager))
+            setImageDrawable(appIcon(info))
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
             setPadding(0, 0, 0, 0)
@@ -279,7 +406,7 @@ class MainActivity : Activity() {
             checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
-            blurredWallpaper = createBlurredWallpaper()
+            loadWallpaperBlurAsync()
         } else if (android.os.Build.VERSION.SDK_INT < 33) {
             requestPermissions(
                 arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE),
@@ -340,6 +467,7 @@ class MainActivity : Activity() {
             .setDuration(NexisMotion.durationShort)
             .start()
         updatePage()
+        preloadAppPresentation()
     }
 
     private fun createBlurredWallpaper(): Bitmap? {
@@ -349,24 +477,13 @@ class MainActivity : Activity() {
         var blur: ScriptIntrinsicBlur? = null
 
         return try {
-            val wallpaper = WallpaperManager.getInstance(this).drawable
-                ?: run {
-                    android.util.Log.e("NexisBlur", "WallpaperManager returned a null drawable")
-                    Toast.makeText(
-                        this,
-                        "Nexis blur diagnostic: wallpaper drawable is null",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return null
-                }
+            val wallpaper = WallpaperManager.getInstance(this).drawable ?: return null
             val metrics = resources.displayMetrics
+            // Keep the processed image at quarter resolution. BitmapDrawable scales it
+            // for display, avoiding an unnecessary full-screen bitmap allocation.
             val width = (metrics.widthPixels / 4).coerceAtLeast(1)
             val height = (metrics.heightPixels / 4).coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(
-                width,
-                height,
-                Bitmap.Config.ARGB_8888
-            )
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
 
             Canvas(bitmap).also {
                 wallpaper.setBounds(0, 0, width, height)
@@ -376,28 +493,14 @@ class MainActivity : Activity() {
             renderScript = RenderScript.create(this)
             input = Allocation.createFromBitmap(renderScript, bitmap)
             output = Allocation.createTyped(renderScript, input.type)
-            blur = ScriptIntrinsicBlur.create(
-                renderScript,
-                Element.U8_4(renderScript)
-            )
+            blur = ScriptIntrinsicBlur.create(renderScript, Element.U8_4(renderScript))
             blur.setRadius(18f)
             blur.setInput(input)
             blur.forEach(output)
             output.copyTo(bitmap)
-
-            Bitmap.createScaledBitmap(
-                bitmap,
-                metrics.widthPixels,
-                metrics.heightPixels,
-                true
-            )
+            bitmap
         } catch (error: Exception) {
             android.util.Log.e("NexisBlur", "Failed to create blurred wallpaper", error)
-            Toast.makeText(
-                this,
-                "Nexis blur diagnostic: ${error.javaClass.simpleName}: ${error.message ?: "no details"}",
-                Toast.LENGTH_LONG
-            ).show()
             null
         } finally {
             blur?.destroy()
@@ -438,6 +541,11 @@ class MainActivity : Activity() {
             widgetHostListening = false
         }
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        backgroundExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     // REFRESH AFTER SETTINGS
@@ -540,49 +648,9 @@ class MainActivity : Activity() {
         val dockHeight = dockRows * dockCellHeight + 20
         val dock = FrameLayout(this).apply {
             setPadding(dp(8), dp(10), dp(8), dp(10))
-
-            when (NexisDesign.dockStyle) {
-                0 -> {
-                    val wallpaperBlur = blurredWallpaper
-                    if (wallpaperBlur != null) {
-                        val dockHeight = dp(dockIconSize + 50)
-                        val cropTop = (wallpaperBlur.height - dockHeight - dp(18))
-                            .coerceIn(0, wallpaperBlur.height - 1)
-                        val cropHeight = (wallpaperBlur.height - cropTop).coerceAtLeast(1)
-                        val dockImage = Bitmap.createBitmap(
-                            wallpaperBlur, 0, cropTop, wallpaperBlur.width, cropHeight
-                        )
-                        val blurredLayer = BitmapDrawable(resources, dockImage).apply {
-                            gravity = Gravity.FILL
-                        }
-                        val glassTint = ColorDrawable(
-                            Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(), 43, 47, 56)
-                        )
-                        background = android.graphics.drawable.LayerDrawable(
-                            arrayOf(blurredLayer, glassTint)
-                        )
-                    } else {
-                        background = rounded(
-                            Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
-                                Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), 22
-                        )
-                    }
-                }
-                1 -> background = rounded(
-                    Color.argb((NexisDesign.dockOpacity * 2.55f).toInt(),
-                        Color.red(panelColor), Color.green(panelColor), Color.blue(panelColor)), 22
-                )
-                else -> background = ColorDrawable(Color.TRANSPARENT)
-            }
-            if (NexisDesign.dockStyle != 2) {
-                clipToOutline = true
-                outlineProvider = object : ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
-                    }
-                }
-            }
         }
+        dockView = dock
+        applyDockBackground(dock, dockIconSize)
 
         dockRemoveButtons.clear()
         val dockGrid = GridLayout(this).apply {
@@ -621,7 +689,7 @@ class MainActivity : Activity() {
             )
 
             val label = TextView(this).apply {
-                text = info.loadLabel(packageManager).toString()
+                text = appLabel(info)
                 textSize = 9f
                 visibility = if (settings.getDockLabelsVisible()) View.VISIBLE else View.GONE
                 setTextColor(textColor)
@@ -773,7 +841,7 @@ class MainActivity : Activity() {
 
         preferred.forEach { keyword ->
             val match = apps.firstOrNull {
-                it.loadLabel(packageManager).toString()
+                appLabel(it)
                     .contains(keyword, ignoreCase = true)
             }
 
@@ -799,6 +867,7 @@ class MainActivity : Activity() {
         if (nextPage !in 0 until totalPages) return
 
         navigatingPage = true
+        pageContainer.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
         val exitDistance = if (direction > 0) {
             -pageContainer.width.toFloat()
@@ -824,6 +893,7 @@ class MainActivity : Activity() {
                     .setDuration(NexisMotion.durationShort)
                     .withEndAction {
                         navigatingPage = false
+                        pageContainer.setLayerType(View.LAYER_TYPE_NONE, null)
                     }
                     .start()
             }
@@ -1441,7 +1511,7 @@ class MainActivity : Activity() {
     }
 
     private fun showAppPicker(targetIndex: Int?) {
-        val names = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        val names = apps.map { appLabel(it) }.toTypedArray()
         if (apps.isEmpty()) {
             Toast.makeText(this, "No applications found", Toast.LENGTH_SHORT).show()
             return
@@ -2589,29 +2659,7 @@ class MainActivity : Activity() {
 
     private fun buildDrawer() {
         drawer = FrameLayout(this).apply {
-            val wallpaperBlur = blurredWallpaper
-            background = if (wallpaperBlur != null) {
-                LayerDrawable(
-                    arrayOf(
-                        BitmapDrawable(resources, wallpaperBlur).apply {
-                            gravity = Gravity.FILL
-                        },
-                        ColorDrawable(Color.argb(
-                            (NexisDesign.drawerOpacity * 2.55f).toInt(),
-                            Color.red(NexisDesign.backgroundColor),
-                            Color.green(NexisDesign.backgroundColor),
-                            Color.blue(NexisDesign.backgroundColor)
-                        ))
-                    )
-                )
-            } else {
-                ColorDrawable(Color.argb(
-                    (NexisDesign.drawerOpacity * 2.55f).toInt(),
-                    Color.red(NexisDesign.backgroundColor),
-                    Color.green(NexisDesign.backgroundColor),
-                    Color.blue(NexisDesign.backgroundColor)
-                ))
-            }
+            background = createDrawerBackground()
         }
 
         val content = LinearLayout(this).apply {
@@ -2873,17 +2921,21 @@ class MainActivity : Activity() {
             )
         )
 
-        showApps("")
     }
 
     private fun showApps(query: String) {
         appGrid.removeAllViews()
-
-        val filtered = apps.filter {
-            it.loadLabel(packageManager).toString()
-                .contains(query, ignoreCase = true)
+        if (!appPresentationReady) {
+            emptyMessage.text = "Loading applications..."
+            emptyMessage.visibility = View.VISIBLE
+            return
         }
 
+        val filtered = apps.filter {
+            appLabel(it).contains(query, ignoreCase = true)
+        }
+
+        emptyMessage.text = "No applications found"
         emptyMessage.visibility =
             if (filtered.isEmpty()) View.VISIBLE else View.GONE
 
@@ -2903,9 +2955,7 @@ class MainActivity : Activity() {
                 // Long-press to add an app to the home screen or hide it
 
                 setOnLongClickListener {
-                    val appName = info.loadLabel(
-                        packageManager
-                    ).toString()
+                    val appName = appLabel(info)
                     val appPackage = info.activityInfo.packageName
 
                     AlertDialog.Builder(this@MainActivity)
@@ -2947,7 +2997,7 @@ class MainActivity : Activity() {
             val iconSize = dp(settings.getIconSize())
 
             val icon = ImageView(this).apply {
-                setImageDrawable(info.loadIcon(packageManager))
+                setImageDrawable(appIcon(info))
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
 
@@ -2960,7 +3010,7 @@ class MainActivity : Activity() {
             )
 
             val name = TextView(this).apply {
-                text = info.loadLabel(packageManager).toString()
+                text = appLabel(info)
                 textSize = 10f
                 setTextColor(textColor)
                 gravity = Gravity.CENTER
@@ -3008,6 +3058,10 @@ class MainActivity : Activity() {
 
     private fun showDrawer() {
         if (drawerOpen || editPanelOpen) return
+        if (!drawerAppsBuilt) {
+            showApps(if (::search.isInitialized) search.text.toString() else "")
+            if (appPresentationReady) drawerAppsBuilt = true
+        }
         prepareDrawerForDrag()
         settleDrawer(true)
     }
