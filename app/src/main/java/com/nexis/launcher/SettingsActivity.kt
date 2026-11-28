@@ -29,6 +29,7 @@ class SettingsActivity : Activity() {
         "Dock",
         "App drawer",
         "Hidden apps",
+        "Icons",
         "Customization",
         "Animation Studio"
     )
@@ -203,6 +204,29 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, 0, 0, dp(12)) }
                 content.addView(description)
                 addHiddenApps(content)
+            }
+            "Icons" -> {
+                addPageHeading("Icon packs", "Give your apps a consistent new look")
+                val selectedPackage = settings.getSelectedIconPack()
+                val selectedName = if (selectedPackage.isBlank()) {
+                    "Default Android icons"
+                } else {
+                    IconPackManager(this).discover()
+                        .firstOrNull { it.packageName == selectedPackage }?.label
+                        ?: selectedPackage
+                }
+                addSection(content, "ACTIVE ICON PACK")
+                addActionRow(content, "Selected icon pack", selectedName) {
+                    showIconPackPicker()
+                }
+                addActionRow(content, "Choose icon pack", "Browse compatible packs already installed") {
+                    showIconPackPicker()
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Nexis supports common ADW and Nova-style icon packs. Apps without a matching icon keep their original artwork.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(8), 0, dp(8)) })
             }
             "Animation Studio" -> {
                 addPageHeading("Animation Studio", "Shape how nexis moves, responds, and feels")
@@ -419,6 +443,37 @@ class SettingsActivity : Activity() {
             .translationY(0f)
             .setDuration(NexisMotion.duration(180L, NexisMotion.Component.SETTINGS))
             .start()
+    }
+
+    private fun showIconPackPicker() {
+        val packs = IconPackManager(this).discover()
+        if (packs.isEmpty()) {
+            val dialog = android.app.AlertDialog.Builder(this)
+                .setTitle("No icon packs found")
+                .setMessage("Install an icon pack that supports ADW or Nova Launcher, then return here.")
+                .setPositiveButton("OK", null)
+                .create()
+            dialog.setOnShowListener { NexisDesign.styleDialog(this, dialog) }
+            dialog.show()
+            return
+        }
+
+        val selectedPackage = settings.getSelectedIconPack()
+        val labels = (listOf("Default Android icons") + packs.map { it.label }).toTypedArray()
+        val selected = if (selectedPackage.isBlank()) 0 else
+            (packs.indexOfFirst { it.packageName == selectedPackage } + 1).coerceAtLeast(0)
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Choose icon pack")
+            .setSingleChoiceItems(labels, selected) { shown, which ->
+                settings.setSelectedIconPack(if (which == 0) "" else packs[which - 1].packageName)
+                shown.dismiss()
+                buildSettings()
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener { NexisDesign.styleDialog(this, dialog) }
+        dialog.show()
     }
 
     private fun addCustomColorRow(parent: LinearLayout, label: String, key: String, color: Int) {

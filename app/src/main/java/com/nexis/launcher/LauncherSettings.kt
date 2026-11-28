@@ -352,6 +352,15 @@ class LauncherSettings(context: Context) {
         preferences.edit().putInt("dock_icon_scale", scale.coerceIn(60, 110)).apply()
     }
 
+    // Icon packs
+
+    fun getSelectedIconPack(): String =
+        preferences.getString("selected_icon_pack", "") ?: ""
+
+    fun setSelectedIconPack(packageName: String) {
+        preferences.edit().putString("selected_icon_pack", packageName).apply()
+    }
+
     // Appearance
 
     fun getIconSize(): Int {

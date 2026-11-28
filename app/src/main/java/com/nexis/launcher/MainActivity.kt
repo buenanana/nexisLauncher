@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private val mutedColor: Int get() = NexisDesign.mutedTextColor
 
     private lateinit var settings: LauncherSettings
+    private lateinit var iconPackManager: IconPackManager
 
     private val backgroundExecutor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -107,6 +108,7 @@ class MainActivity : Activity() {
             ?: info.loadLabel(packageManager).toString()
 
     private fun appIcon(info: ResolveInfo): Drawable {
+        iconPackManager.getIcon(info)?.let { return it }
         val cached = appPresentation[info.activityInfo.packageName]?.iconState
         return cached?.newDrawable(resources)?.mutate()
             ?: info.loadIcon(packageManager)
@@ -383,6 +385,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         settings = LauncherSettings(this)
+        iconPackManager = IconPackManager(this).apply { load(settings.getSelectedIconPack()) }
         NexisMotion.configure(this)
         NexisDesign.configure(this)
         NexisDesign.configureSystemBars(this)
