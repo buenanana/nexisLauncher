@@ -451,6 +451,9 @@ class LauncherSettings(context: Context) {
 
 // Customization engine
 
+    fun getThemePresetId(): String = preferences.getString("theme_preset_id", "custom") ?: "custom"
+    fun setThemePresetId(value: String) { preferences.edit().putString("theme_preset_id", value).apply() }
+
     fun getThemeMode(): Int = preferences.getInt("theme_mode", 0).coerceIn(0, 2)
     fun setThemeMode(value: Int) { preferences.edit().putInt("theme_mode", value.coerceIn(0, 2)).apply() }
 

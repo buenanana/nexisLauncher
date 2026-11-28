@@ -34,6 +34,31 @@ class SettingsActivity : Activity() {
         "Animation Studio"
     )
 
+    private data class ThemePreset(
+        val id: String, val name: String, val description: String,
+        val mode: Int, val accent: Int, val colors: Map<String, String>,
+        val dockStyle: Int, val dockOpacity: Int, val drawerOpacity: Int,
+        val cornerStyle: Int, val radiusScale: Int
+    )
+
+    private val themePresets = listOf(
+        ThemePreset("titanium", "Titanium", "The signature nexis look", 0, 0,
+            mapOf("background" to "#FF191C22", "surface" to "#FF2B2F38", "elevated" to "#FF353A44", "accent" to "#FFB4C3D7", "button" to "#FF353A44", "text" to "#FFFFFFFF", "muted" to "#FFC8CDD5", "divider" to "#FF414650", "danger" to "#FF963741", "section" to "#FFAAB4C3", "selected" to "#42B4C3D7", "handle" to "#FF4B6991"),
+            0, 82, 86, 1, 100),
+        ThemePreset("midnight", "Midnight", "Deep navy with electric blue", 1, 1,
+            mapOf("background" to "#FF0D121D", "surface" to "#FF1B2333", "elevated" to "#FF263044", "accent" to "#FF5AA5FF", "button" to "#FF263044", "text" to "#FFFFFFFF", "muted" to "#FFAEBBD0", "divider" to "#FF36435A", "danger" to "#FFB43C55", "section" to "#FF9EB5D7", "selected" to "#415AA5FF", "handle" to "#FF4B91D1"),
+            0, 78, 84, 2, 110),
+        ThemePreset("frost", "Frost", "A crisp, bright interface", 2, 1,
+            mapOf("background" to "#FFF1F4F8", "surface" to "#FFFFFFFF", "elevated" to "#FFE7EBF2", "accent" to "#FF4D91E8", "button" to "#FFE1E7F0", "text" to "#FF1D232D", "muted" to "#FF657082", "divider" to "#FFD8DEE8", "danger" to "#FFB43746", "section" to "#FF677489", "selected" to "#2A4D91E8", "handle" to "#FF4B6991"),
+            1, 94, 92, 2, 110),
+        ThemePreset("aurora", "Aurora", "Cool greens with a soft glow", 1, 4,
+            mapOf("background" to "#FF111B1A", "surface" to "#FF1E2B29", "elevated" to "#FF293B37", "accent" to "#FF55D6AD", "button" to "#FF293B37", "text" to "#FFF2FFFA", "muted" to "#FFAAC8BD", "divider" to "#FF354B44", "danger" to "#FFE16A76", "section" to "#FF9BC6B5", "selected" to "#4155D6AD", "handle" to "#FF4C9D86"),
+            2, 70, 82, 1, 100),
+        ThemePreset("ember", "Ember", "Warm copper and amber tones", 0, 3,
+            mapOf("background" to "#FF201914", "surface" to "#FF34271F", "elevated" to "#FF463429", "accent" to "#FFFFB14B", "button" to "#FF463429", "text" to "#FFFFF8F0", "muted" to "#FFD5C1AD", "divider" to "#FF594536", "danger" to "#FFE06A57", "section" to "#FFD9A875", "selected" to "#41FFB14B", "handle" to "#FFB87943"),
+            1, 90, 88, 0, 90)
+    )
+
     private fun dp(value: Int): Int = NexisDesign.dp(this, value)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -378,18 +403,26 @@ class SettingsActivity : Activity() {
             }
             "Theme Studio" -> {
                 addPageHeading("Theme Studio", "Shape the Nexis experience")
+                addSection(content, "NEXIS PRESETS")
+                content.addView(NexisDesign.text(
+                    this, "Choose a complete visual style. You can still fine-tune every color and appearance setting below.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(10)) })
+                addThemePresets(content)
                 addSection(content, "THEME")
                 addChoiceSetting(content, "Color theme",
                     listOf("Titanium Dark", "Midnight", "Light"),
                     settings.getThemeMode()) {
                     settings.setThemeMode(it)
                     settings.setCustomThemeEnabled(false)
+                    settings.setThemePresetId("custom")
                 }
                 addChoiceSetting(content, "Accent color",
                     listOf("Titanium", "Ice Blue", "Violet", "Amber", "Mint", "Rose"),
                     settings.getAccentPreset()) {
                     settings.setAccentPreset(it)
                     settings.setCustomThemeEnabled(false)
+                    settings.setThemePresetId("custom")
                 }
 
                 addSection(content, "ICON SHAPES")
@@ -405,11 +438,13 @@ class SettingsActivity : Activity() {
                     listOf("Compact", "Balanced", "Soft"),
                     settings.getInterfaceCornerStyle()) {
                     settings.setInterfaceCornerStyle(it)
+                    settings.setThemePresetId("custom")
                     NexisDesign.configure(this)
                 }
 
                 addSlider(content, "Overall corner radius", 70, 140, settings.getInterfaceRadiusScale(), 5) {
                     settings.setInterfaceRadiusScale(it)
+                    settings.setThemePresetId("custom")
                     NexisDesign.configure(this)
                 }
                 content.addView(NexisDesign.text(
@@ -443,6 +478,7 @@ class SettingsActivity : Activity() {
                 addActionRow(content, "Reset custom colors", "Restore the selected preset palette") {
                     settings.setCustomThemeEnabled(false)
                     settings.clearCustomThemeColors()
+                    settings.setThemePresetId("custom")
                     NexisDesign.configure(this)
                     buildSettings()
                 }
@@ -484,6 +520,73 @@ class SettingsActivity : Activity() {
             .translationY(0f)
             .setDuration(NexisMotion.duration(180L, NexisMotion.Component.SETTINGS))
             .start()
+    }
+
+    private fun addThemePresets(parent: LinearLayout) {
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+        }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val activePreset = settings.getThemePresetId()
+        themePresets.forEach { preset ->
+            val selected = activePreset == preset.id
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.parseColor(preset.colors["surface"]!!))
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(if (selected) 2 else 1),
+                        if (selected) Color.parseColor(preset.colors["accent"]!!) else NexisDesign.dividerColor)
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { applyThemePreset(preset) }
+            }
+            val preview = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = NexisDesign.rounded(this@SettingsActivity, Color.parseColor(preset.colors["background"]!!), 9)
+                setPadding(dp(7), dp(7), dp(7), dp(7))
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            listOf("accent", "elevated", "button").forEach { key ->
+                val swatch = View(this).apply {
+                    background = NexisDesign.rounded(this@SettingsActivity, Color.parseColor(preset.colors[key]!!), 5)
+                }
+                preview.addView(swatch, LinearLayout.LayoutParams(0, dp(24), 1f).apply { marginEnd = dp(5) })
+            }
+            card.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
+            card.addView(NexisDesign.text(this, preset.name, 14f, Color.parseColor(preset.colors["text"]!!), true)
+                .apply { setPadding(0, dp(10), 0, dp(2)) })
+            card.addView(NexisDesign.text(this, preset.description, 11f, Color.parseColor(preset.colors["muted"]!!))
+                .apply { minHeight = dp(30) })
+            card.addView(NexisDesign.text(this, if (selected) "ACTIVE" else "TAP TO APPLY", 9f,
+                Color.parseColor(preset.colors["accent"]!!), true).apply { setPadding(0, dp(8), 0, 0) })
+            row.addView(card, LinearLayout.LayoutParams(dp(154), ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { marginEnd = dp(9) })
+        }
+        scroll.addView(row)
+        parent.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(16) })
+    }
+
+    private fun applyThemePreset(preset: ThemePreset) {
+        settings.setThemeMode(preset.mode)
+        settings.setAccentPreset(preset.accent)
+        settings.clearCustomThemeColors()
+        preset.colors.forEach { (key, value) -> settings.setCustomThemeColor(key, value) }
+        settings.setCustomThemeEnabled(true)
+        settings.setThemePresetId(preset.id)
+        settings.setDockStyle(preset.dockStyle)
+        settings.setDockOpacity(preset.dockOpacity)
+        settings.setDrawerOpacity(preset.drawerOpacity)
+        settings.setInterfaceCornerStyle(preset.cornerStyle)
+        settings.setInterfaceRadiusScale(preset.radiusScale)
+        settings.setHomeBackgroundStyle(0)
+        NexisDesign.configure(this)
+        NexisDesign.configureSystemBars(this)
+        buildSettings()
     }
 
     private fun addThemePreview(parent: LinearLayout) {
@@ -755,6 +858,7 @@ class SettingsActivity : Activity() {
                     val parsed = Color.parseColor(normalized)
                     settings.setCustomThemeColor(key, String.format("#%08X", parsed))
                     settings.setCustomThemeEnabled(true)
+                    settings.setThemePresetId("custom")
                     NexisDesign.configure(this)
                     NexisDesign.configureSystemBars(this)
                     dialog.dismiss()
