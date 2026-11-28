@@ -14,6 +14,8 @@ import android.content.ClipDescription
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
@@ -125,10 +127,16 @@ class MainActivity : Activity() {
             ?: info.loadLabel(packageManager).toString()
 
     private fun appIcon(info: ResolveInfo): Drawable {
-        iconPackManager.getIcon(info)?.let { return it }
-        val cached = appPresentation[info.activityInfo.packageName]?.iconState
-        return cached?.newDrawable(resources)?.mutate()
+        val icon = iconPackManager.getIcon(info)
+            ?: appPresentation[info.activityInfo.packageName]?.iconState
+                ?.newDrawable(resources)?.mutate()
             ?: info.loadIcon(packageManager)
+
+        if (settings.isMonochromeIconsEnabled()) {
+            val grayscale = ColorMatrix().apply { setSaturation(0f) }
+            icon.mutate().colorFilter = ColorMatrixColorFilter(grayscale)
+        }
+        return icon
     }
 
     private fun loadAppCatalogAsync() {

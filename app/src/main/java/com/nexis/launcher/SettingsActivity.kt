@@ -206,7 +206,16 @@ class SettingsActivity : Activity() {
                 addHiddenApps(content)
             }
             "Icons" -> {
-                addPageHeading("Icon packs", "Give your apps a consistent new look")
+                addPageHeading("Icons", "Choose how app icons look throughout nexis")
+                addSwitch(content, "Monochrome icons", settings.isMonochromeIconsEnabled()) {
+                    settings.setMonochromeIconsEnabled(it)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Render app icons in grayscale across the home screen, dock, and app drawer. This affects Nexis only.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(10)) })
+                addSection(content, "ICON PACKS")
                 val selectedPackage = settings.getSelectedIconPack()
                 val selectedName = if (selectedPackage.isBlank()) {
                     "Default Android icons"

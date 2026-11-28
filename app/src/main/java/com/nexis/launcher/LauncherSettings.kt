@@ -468,6 +468,13 @@ class LauncherSettings(context: Context) {
 
     fun getDrawerOpacity(): Int = preferences.getInt("drawer_opacity", 86).coerceIn(40, 100)
     fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply()
+
+    fun isMonochromeIconsEnabled(): Boolean =
+        preferences.getBoolean("monochrome_icons_enabled", false)
+
+    fun setMonochromeIconsEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean("monochrome_icons_enabled", enabled).apply()
+    }
 }
     fun getDrawerOpenSensitivity(): Int =
         preferences.getInt("drawer_open_sensitivity", 50).coerceIn(1, 100)
