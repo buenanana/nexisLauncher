@@ -424,6 +424,9 @@ class SettingsActivity : Activity() {
                 addCustomColorRow(content, "Secondary text", "muted", NexisDesign.mutedTextColor)
                 addCustomColorRow(content, "Dividers", "divider", NexisDesign.dividerColor)
                 addCustomColorRow(content, "Danger / remove", "danger", NexisDesign.dangerColor)
+                addSection(content, "LIVE THEME PREVIEW")
+                addThemePreview(content)
+
                 addActionRow(content, "Reset custom colors", "Restore the selected preset palette") {
                     settings.setCustomThemeEnabled(false)
                     settings.clearCustomThemeColors()
@@ -468,6 +471,99 @@ class SettingsActivity : Activity() {
             .translationY(0f)
             .setDuration(NexisMotion.duration(180L, NexisMotion.Component.SETTINGS))
             .start()
+    }
+
+    private fun addThemePreview(parent: LinearLayout) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 20)
+            setPadding(dp(16), dp(15), dp(16), dp(16))
+        }
+
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(NexisDesign.text(
+            this, "nexis", 19f, NexisDesign.textColor, true
+        ), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        heading.addView(NexisDesign.text(
+            this, when (settings.getThemeMode()) {
+                1 -> "MIDNIGHT"
+                2 -> "LIGHT"
+                else -> "TITANIUM"
+            }, 10f, NexisDesign.accentColor, true
+        ))
+        card.addView(heading)
+
+        card.addView(NexisDesign.text(
+            this, "A preview of your current interface palette",
+            12f, NexisDesign.mutedTextColor
+        ).apply { setPadding(0, dp(3), 0, dp(13)) })
+
+        val sample = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.elevatedSurfaceColor, 16)
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+        }
+        sample.addView(NexisDesign.text(
+            this, "Workspace card", 14f, NexisDesign.textColor, true
+        ))
+        sample.addView(NexisDesign.text(
+            this, "Your colors carry across Nexis",
+            12f, NexisDesign.mutedTextColor
+        ).apply { setPadding(0, dp(3), 0, dp(10)) })
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val primary = TextView(this).apply {
+            text = "Primary action"
+            textSize = 12f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(NexisDesign.textColor)
+            background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.buttonColor, 11)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        actions.addView(primary)
+        val selected = TextView(this).apply {
+            text = "Selected"
+            textSize = 12f
+            setTextColor(NexisDesign.accentColor)
+            background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.selectedColor, 11)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        actions.addView(selected, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { marginStart = dp(8) })
+        sample.addView(actions)
+        card.addView(sample)
+
+        val swatches = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(13), 0, 0)
+        }
+        listOf(
+            NexisDesign.accentColor,
+            NexisDesign.backgroundColor,
+            NexisDesign.surfaceColor,
+            NexisDesign.elevatedSurfaceColor,
+            NexisDesign.buttonColor,
+            NexisDesign.dividerColor
+        ).forEach { color ->
+            val swatch = View(this).apply {
+                background = NexisDesign.rounded(this@SettingsActivity, color, 8)
+            }
+            swatches.addView(swatch, LinearLayout.LayoutParams(0, dp(25), 1f).apply {
+                marginEnd = dp(6)
+            })
+        }
+        card.addView(swatches)
+        parent.addView(card, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
     }
 
     private fun showIconPackPicker() {
