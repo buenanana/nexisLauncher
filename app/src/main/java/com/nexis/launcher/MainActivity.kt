@@ -82,7 +82,7 @@ class MainActivity : Activity() {
     private var navigatingPage = false
     private var refreshOnResume = false
     private var drawerGestureActive = false
-    private var drawerOpeningGesture = false
+    private var homeDrawerGestureIntent = false
 
     private val animationDuration = NexisMotion.durationMedium
 
@@ -195,89 +195,6 @@ class MainActivity : Activity() {
 
         settings = LauncherSettings(this)
         NexisDesign.configure(this)
-        NexisDesign.configureSystemBars(this)
-
-        // Give Android a themed first frame before doing the launcher's startup work.
-        window.setBackgroundDrawable(
-            ColorDrawable(NexisDesign.backgroundColor)
-        )
-        val startupScreen = createStartupScreen()
-        setContentView(startupScreen)
-
-        // Two frame callbacks let the startup screen draw before initialization begins.
-        startupScreen.postOnAnimation {
-            startupScreen.postOnAnimation {
-                initializeLauncherUi()
-            }
-        }
-    }
-
-    private fun createStartupScreen(): View {
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-
-        val brand = TextView(this).apply {
-            text = "nexis"
-            textSize = 36f
-            letterSpacing = 0.08f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(textColor)
-            gravity = Gravity.CENTER
-        }
-
-        val message = TextView(this).apply {
-            text = "Preparing your space"
-            textSize = 13f
-            letterSpacing = 0.02f
-            setTextColor(mutedColor)
-            gravity = Gravity.CENTER
-        }
-
-        val loading = ProgressBar(this).apply {
-            isIndeterminate = true
-            indeterminateTintList =
-                android.content.res.ColorStateList.valueOf(NexisDesign.accentColor)
-        }
-
-        content.addView(
-            brand,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-        content.addView(
-            message,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(8)
-            }
-        )
-        content.addView(
-            loading,
-            LinearLayout.LayoutParams(dp(28), dp(28)).apply {
-                topMargin = dp(28)
-            }
-        )
-
-        return FrameLayout(this).apply {
-            setBackgroundColor(NexisDesign.backgroundColor)
-            addView(
-                content,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER
-                )
-            )
-        }
-    }
-
-    private fun initializeLauncherUi() {
         appWidgetHost = AppWidgetHost(this, 1024)
         appWidgetManager = AppWidgetManager.getInstance(this)
 
@@ -299,7 +216,11 @@ class MainActivity : Activity() {
         window.addFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
         )
-        window.setBackgroundDrawableResource(android.R.color.transparent)
+
+        window.setBackgroundDrawableResource(
+            android.R.color.transparent
+        )
+        NexisDesign.configureSystemBars(this)
 
         buildHome()
         buildDrawer()
@@ -338,12 +259,7 @@ class MainActivity : Activity() {
             insets
         }
 
-        root.alpha = 0f
         setContentView(root)
-        root.animate()
-            .alpha(1f)
-            .setDuration(NexisMotion.durationShort)
-            .start()
         updatePage()
     }
 
@@ -522,7 +438,7 @@ class MainActivity : Activity() {
         pageContainer.isLongClickable = true
 
         pageContainer.setOnLongClickListener {
-            if (!drawerOpeningGesture) showEditPanel()
+            if (!homeDrawerGestureIntent) showEditPanel()
             true
         }
 
@@ -1263,7 +1179,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 isLongClickable = true
                 setOnLongClickListener {
-                    if (!drawerOpeningGesture) showEditPanel()
+                    if (!homeDrawerGestureIntent) showEditPanel()
                     true
                 }
             }
@@ -1410,8 +1326,7 @@ class MainActivity : Activity() {
     }
 
     private fun showEditPanel() {
-        // Never enter home editing while an upward drawer gesture is in progress.
-        if (drawerOpen || editPanelOpen || drawerOpeningGesture || drawerGestureActive) return
+        if (drawerOpen || editPanelOpen) return
 
         editPanelOpen = true
         updatePage()
@@ -3060,7 +2975,7 @@ class MainActivity : Activity() {
                     startX = event.x
                     startY = event.y
                     tracking = true
-                    drawerOpeningGesture = false
+                    homeDrawerGestureIntent = false
                 }
 
                 MotionEvent.ACTION_MOVE -> {
@@ -3068,7 +2983,7 @@ class MainActivity : Activity() {
                         val dx = event.x - startX
                         val dy = event.y - startY
                         if (dy < -dp(2) && abs(dy) > abs(dx) * 1.1f) {
-                            drawerOpeningGesture = true
+                            homeDrawerGestureIntent = true
                             pageContainer.cancelLongPress()
                         }
 
@@ -3089,6 +3004,7 @@ class MainActivity : Activity() {
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     tracking = false
+                    homeDrawerGestureIntent = false
                 }
             }
 
@@ -3127,7 +3043,6 @@ class MainActivity : Activity() {
                             val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                             val progress = -dy / height
                             settleDrawer(progress >= drawerGestureThreshold(settings.getDrawerOpenSensitivity()))
-                            drawerOpeningGesture = false
                         } else if (abs(dx) > dp(35) && abs(dx) > abs(dy) * 1.2f) {
                             onSwipe(if (dx < 0) "left" else "right")
                         } else if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
@@ -3136,14 +3051,14 @@ class MainActivity : Activity() {
                     }
                     tracking = false
                     drawerTracking = false
-                    drawerOpeningGesture = false
+                    homeDrawerGestureIntent = false
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     if (drawerTracking) settleDrawer(false)
                     tracking = false
                     drawerTracking = false
-                    drawerOpeningGesture = false
+                    homeDrawerGestureIntent = false
                     return true
                 }
             }
