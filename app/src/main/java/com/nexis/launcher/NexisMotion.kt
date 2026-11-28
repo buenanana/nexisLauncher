@@ -18,7 +18,10 @@ object NexisMotion {
         DRAWER("drawer"),
         DOCK("dock"),
         FOLDER("folder"),
-        SETTINGS("settings")
+        SETTINGS("settings"),
+        PAGE("page"),
+        OVERLAY("overlay"),
+        ICON("icon")
     }
 
     private var enabled = true
@@ -56,22 +59,38 @@ object NexisMotion {
     private val expressiveEasing: TimeInterpolator by lazy {
         OvershootInterpolator(1.15f)
     }
+    private val glideEasing: TimeInterpolator by lazy {
+        PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    }
+    private val popEasing: TimeInterpolator by lazy {
+        OvershootInterpolator(0.35f)
+    }
+    private val fadeEasing: TimeInterpolator by lazy {
+        DecelerateInterpolator(2.2f)
+    }
+    private val snapEasing: TimeInterpolator by lazy {
+        PathInterpolator(0.3f, 0f, 0.1f, 1f)
+    }
 
     fun configure(context: Context) {
         val prefs = context.getSharedPreferences("nexis_launcher_settings", Context.MODE_PRIVATE)
         preferences = prefs
         enabled = prefs.getBoolean("motion_enabled", true)
         speed = prefs.getInt("motion_speed", 100).coerceIn(50, 150) / 100f
-        preset = prefs.getInt("motion_preset", 0).coerceIn(0, 3)
+        preset = prefs.getInt("motion_preset", 0).coerceIn(0, 7)
     }
 
     private fun interpolator(entering: Boolean, component: Component? = null): TimeInterpolator {
         val selectedPreset = if (component == null) preset else
-            preferences?.getInt("motion_${component.key}_preset", preset)?.coerceIn(0, 3) ?: preset
+            preferences?.getInt("motion_${component.key}_preset", preset)?.coerceIn(0, 7) ?: preset
         return when (selectedPreset) {
             1 -> springEasing
             2 -> subtleEasing
             3 -> expressiveEasing
+            4 -> glideEasing
+            5 -> popEasing
+            6 -> fadeEasing
+            7 -> snapEasing
             else -> if (entering) enterEasing else standardEasing
         }
     }

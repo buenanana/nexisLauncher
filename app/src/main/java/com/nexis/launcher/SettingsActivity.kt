@@ -266,7 +266,7 @@ class SettingsActivity : Activity() {
                 addPageHeading("Animation Studio", "Shape how nexis moves, responds, and feels")
                 addSection(content, "MOTION STYLE")
                 addChoiceSetting(content, "Animation preset",
-                    listOf("Smooth", "Spring", "Subtle", "Expressive"),
+                    listOf("Smooth", "Spring", "Subtle", "Expressive", "Glide", "Pop", "Fade", "Snap"),
                     settings.getMotionPreset()) {
                     settings.setMotionPreset(it)
                     NexisMotion.configure(this)
@@ -283,7 +283,7 @@ class SettingsActivity : Activity() {
                 addSection(content, "COMPONENT MOTION")
                 content.addView(NexisDesign.text(
                     this,
-                    "Fine-tune each part of nexis independently. Components inherit the global preset and speed until you change them here.",
+                    "Fine-tune each part of nexis independently. Components inherit the global preset and speed until you change them here. Glide and Snap add directional motion, while Pop and Fade create lighter entrances.",
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(8), 0, dp(10)) })
                 listOf(
@@ -291,11 +291,14 @@ class SettingsActivity : Activity() {
                     NexisMotion.Component.DRAWER to "App drawer",
                     NexisMotion.Component.DOCK to "Dock",
                     NexisMotion.Component.FOLDER to "Folders",
-                    NexisMotion.Component.SETTINGS to "Settings"
+                    NexisMotion.Component.SETTINGS to "Settings",
+                    NexisMotion.Component.PAGE to "Page transitions",
+                    NexisMotion.Component.OVERLAY to "Edit panels and overlays",
+                    NexisMotion.Component.ICON to "App icons"
                 ).forEach { (component, label) ->
                     addSection(content, label.uppercase())
                     addChoiceSetting(content, "$label preset",
-                        listOf("Smooth", "Spring", "Subtle", "Expressive"),
+                        listOf("Smooth", "Spring", "Subtle", "Expressive", "Glide", "Pop", "Fade", "Snap"),
                         settings.getMotionPreset(component)) {
                         settings.setMotionPreset(component, it)
                         NexisMotion.configure(this)
@@ -348,26 +351,14 @@ class SettingsActivity : Activity() {
                         val startAlpha: Float
                         val startY: Float
                         when (settings.getMotionPreset()) {
-                            1 -> {
-                                startScale = 0.62f
-                                startAlpha = 0f
-                                startY = dp(28).toFloat()
-                            }
-                            2 -> {
-                                startScale = 0.96f
-                                startAlpha = 0.25f
-                                startY = dp(4).toFloat()
-                            }
-                            3 -> {
-                                startScale = 0.58f
-                                startAlpha = 0f
-                                startY = dp(38).toFloat()
-                            }
-                            else -> {
-                                startScale = 0.84f
-                                startAlpha = 0f
-                                startY = dp(16).toFloat()
-                            }
+                            1 -> { startScale = 0.62f; startAlpha = 0f; startY = dp(28).toFloat() }
+                            2 -> { startScale = 0.96f; startAlpha = 0.25f; startY = dp(4).toFloat() }
+                            3 -> { startScale = 0.58f; startAlpha = 0f; startY = dp(38).toFloat() }
+                            4 -> { startScale = 0.94f; startAlpha = 0f; startY = dp(32).toFloat() }
+                            5 -> { startScale = 0.72f; startAlpha = 0f; startY = dp(8).toFloat() }
+                            6 -> { startScale = 1f; startAlpha = 0f; startY = 0f }
+                            7 -> { startScale = 0.88f; startAlpha = 0f; startY = dp(22).toFloat() }
+                            else -> { startScale = 0.84f; startAlpha = 0f; startY = dp(16).toFloat() }
                         }
 
                         previewTile.alpha = startAlpha
@@ -375,7 +366,7 @@ class SettingsActivity : Activity() {
                         previewTile.scaleY = startScale
                         previewTile.translationY = startY
 
-                        NexisMotion.enter(previewTile)
+                        NexisMotion.enter(previewTile, NexisMotion.Component.SETTINGS)
                             .alpha(1f)
                             .scaleX(1f)
                             .scaleY(1f)

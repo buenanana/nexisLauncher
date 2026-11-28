@@ -1685,7 +1685,7 @@ class MainActivity : Activity() {
         editOverlay.alpha = 0f
         editOverlay.translationY = dp(18).toFloat()
 
-        NexisMotion.enter(editOverlay)
+        NexisMotion.enter(editOverlay, NexisMotion.Component.OVERLAY)
             .alpha(1f)
             .translationY(0f)
             .setDuration(NexisMotion.durationMedium)
@@ -1699,7 +1699,7 @@ class MainActivity : Activity() {
         updatePage()
         updateDockEditControls()
 
-        NexisMotion.animate(editOverlay)
+        NexisMotion.animate(editOverlay, NexisMotion.Component.OVERLAY)
             .alpha(0f)
             .translationY(dp(14).toFloat())
             .setDuration(NexisMotion.durationQuick)
