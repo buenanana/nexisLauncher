@@ -382,6 +382,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         settings = LauncherSettings(this)
+        NexisMotion.configure(this)
         NexisDesign.configure(this)
         NexisDesign.configureSystemBars(this)
 

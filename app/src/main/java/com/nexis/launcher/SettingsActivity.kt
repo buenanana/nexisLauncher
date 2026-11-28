@@ -29,7 +29,8 @@ class SettingsActivity : Activity() {
         "Dock",
         "App drawer",
         "Hidden apps",
-        "Customization"
+        "Customization",
+        "Animation Studio"
     )
 
     private fun dp(value: Int): Int = NexisDesign.dp(this, value)
@@ -37,6 +38,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = LauncherSettings(this)
+        NexisMotion.configure(this)
         NexisDesign.configure(this)
 
         NexisDesign.configureSystemBars(this)
@@ -201,6 +203,79 @@ class SettingsActivity : Activity() {
                 ).apply { setPadding(0, 0, 0, dp(12)) }
                 content.addView(description)
                 addHiddenApps(content)
+            }
+            "Animation Studio" -> {
+                addPageHeading("Animation Studio", "Shape how nexis moves, responds, and feels")
+                addSection(content, "MOTION STYLE")
+                addChoiceSetting(content, "Animation preset",
+                    listOf("Smooth", "Spring", "Subtle", "Expressive"),
+                    settings.getMotionPreset()) {
+                    settings.setMotionPreset(it)
+                    NexisMotion.configure(this)
+                }
+                addSlider(content, "Animation speed", 50, 150, settings.getMotionSpeed(), 5) {
+                    settings.setMotionSpeed(it)
+                    NexisMotion.configure(this)
+                }
+                addSwitch(content, "Enable animations", settings.getMotionEnabled()) {
+                    settings.setMotionEnabled(it)
+                    NexisMotion.configure(this)
+                }
+
+                addSection(content, "LIVE PREVIEW")
+                val previewCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 18)
+                    setPadding(dp(16), dp(16), dp(16), dp(16))
+                }
+                val previewTile = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER
+                    background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.elevatedSurfaceColor, 16)
+                    alpha = 0f
+                    scaleX = 0.82f
+                    scaleY = 0.82f
+                    translationY = dp(14).toFloat()
+                    addView(NexisDesign.text(this@SettingsActivity, "nexis", 22f, NexisDesign.textColor, true))
+                }
+                previewCard.addView(previewTile, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(104)
+                ))
+                previewCard.addView(NexisDesign.text(
+                    this, "Tap the button to preview your current motion settings",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(10), 0, dp(12)) })
+                val previewButton = TextView(this).apply {
+                    text = "Preview motion"
+                    textSize = 14f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    NexisDesign.styleAction(this@SettingsActivity, this, true)
+                    setOnClickListener {
+                        NexisMotion.reset(previewTile)
+                        previewTile.alpha = 0f
+                        previewTile.scaleX = 0.82f
+                        previewTile.scaleY = 0.82f
+                        previewTile.translationY = dp(14).toFloat()
+                        NexisMotion.enter(previewTile)
+                            .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                            .setDuration(NexisMotion.durationLong).start()
+                    }
+                }
+                previewCard.addView(previewButton)
+                content.addView(previewCard, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) })
+
+                addSection(content, "ABOUT")
+                content.addView(NexisDesign.text(
+                    this,
+                    "These controls adjust the shared motion engine. Your choices are saved automatically and apply throughout the launcher.",
+                    13f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(8), 0, dp(8)) })
+                addActionRow(content, "Reset animation settings", "Restore the default smooth motion profile") {
+                    settings.resetMotionSettings()
+                    NexisMotion.configure(this)
+                    showCategory("Animation Studio")
+                }
             }
             "Customization" -> {
                 addPageHeading("Customization", "Shape the Nexis experience")

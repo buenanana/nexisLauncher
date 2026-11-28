@@ -384,6 +384,19 @@ class LauncherSettings(context: Context) {
             .apply()
     }
 
+    // Animation Studio
+
+    fun getMotionPreset(): Int = preferences.getInt("motion_preset", 0).coerceIn(0, 3)
+    fun setMotionPreset(value: Int) { preferences.edit().putInt("motion_preset", value.coerceIn(0, 3)).apply() }
+    fun getMotionSpeed(): Int = preferences.getInt("motion_speed", 100).coerceIn(50, 150)
+    fun setMotionSpeed(value: Int) { preferences.edit().putInt("motion_speed", value.coerceIn(50, 150)).apply() }
+    fun getMotionEnabled(): Boolean = preferences.getBoolean("motion_enabled", true)
+    fun setMotionEnabled(value: Boolean) { preferences.edit().putBoolean("motion_enabled", value).apply() }
+    fun resetMotionSettings() {
+        preferences.edit().remove("motion_preset").remove("motion_speed")
+            .remove("motion_enabled").apply()
+    }
+
     // Customization engine
 
 // Customization engine
