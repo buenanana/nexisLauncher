@@ -582,6 +582,7 @@ class MainActivity : Activity() {
         val rows = settings.getHomeGridRows()
         val capacity = columns * rows
         val slots = settings.getHomeShortcutGrid(currentPage, 64)
+        val widgetLayouts = prepareWidgetGridLayout(columns, rows, slots)
 
         val grid = GridLayout(this).apply {
             columnCount = columns
@@ -868,7 +869,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addWidgetsToGrid(grid, columns, rows)
+        addWidgetsToGrid(grid, columns, rows, widgetLayouts)
         pageContainer.addView(
             grid,
             FrameLayout.LayoutParams(
@@ -1065,40 +1066,39 @@ class MainActivity : Activity() {
     }
 
     private fun showAppPicker(targetIndex: Int?) {
-        val names = apps.map {
-            it.loadLabel(packageManager).toString()
-        }.toTypedArray()
-
+        val names = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
         if (apps.isEmpty()) {
             Toast.makeText(this, "No applications found", Toast.LENGTH_SHORT).show()
             return
         }
-
         AlertDialog.Builder(this)
             .setTitle("Add app to home screen")
             .setItems(names) { _, selected ->
                 val packageName = apps[selected].activityInfo.packageName
-                val capacity = settings.getHomeGridColumns() * settings.getHomeGridRows()
-
-                if (targetIndex != null) {
-                    val slots = settings.getHomeShortcutGrid(currentPage, 64)
-                    if (slots.contains(packageName)) {
-                        Toast.makeText(this, "This app is already on this page", Toast.LENGTH_SHORT).show()
-                    } else if (targetIndex !in 0 until capacity || slots[targetIndex].isNotBlank()) {
-                        Toast.makeText(this, "That slot is no longer available", Toast.LENGTH_SHORT).show()
+                val columns = settings.getHomeGridColumns()
+                val rows = settings.getHomeGridRows()
+                val capacity = columns * rows
+                val slots = settings.getHomeShortcutGrid(currentPage, 64)
+                if (slots.contains(packageName)) {
+                    Toast.makeText(this, "This app is already on this page", Toast.LENGTH_SHORT).show()
+                } else {
+                    val target = if (targetIndex != null) {
+                        if (targetIndex in 0 until capacity &&
+                            slots[targetIndex].isBlank() &&
+                            !isWidgetCellOccupied(currentPage, targetIndex, columns, rows)
+                        ) targetIndex else null
                     } else {
-                        slots[targetIndex] = packageName
+                        (0 until capacity).firstOrNull {
+                            slots[it].isBlank() && !isWidgetCellOccupied(currentPage, it, columns, rows)
+                        }
+                    }
+                    if (target == null) {
+                        Toast.makeText(this, "No free grid space is available", Toast.LENGTH_SHORT).show()
+                    } else {
+                        slots[target] = packageName
                         settings.setHomeShortcutGrid(currentPage, slots, 64)
                         updatePage()
                     }
-                } else if (settings.addHomeShortcut(currentPage, packageName)) {
-                    updatePage()
-                } else {
-                    Toast.makeText(
-                        this,
-                        "No empty slots available, or this app is already on the page",
-                        Toast.LENGTH_SHORT
-                    ).show()
                 }
             }
             .setNegativeButton("Cancel", null)
@@ -1398,37 +1398,140 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun addWidgetsToGrid(grid: GridLayout, columns: Int, rows: Int) {
-        val ids = settings.getWidgetIds(currentPage)
-        ids.forEachIndexed { index, widgetId ->
-            val info = appWidgetManager.getAppWidgetInfo(widgetId) ?: return@forEachIndexed
-            val saved = settings.getWidgetGridLayout(widgetId)
-            var column = saved[0]
-            var row = saved[1]
-            var columnSpan = saved[2].coerceIn(1, columns)
-            var rowSpan = saved[3].coerceIn(1, rows)
+    private data class WidgetGridPlacement(
+        val column: Int,
+        val row: Int,
+        val columnSpan: Int,
+        val rowSpan: Int
+    )
 
-            if (column < 0 || row < 0) {
-                column = 0
-                row = (index * 2).coerceAtMost(rows - 1)
-                columnSpan = minOf(2, columns)
-                rowSpan = minOf(2, rows - row)
+    private fun prepareWidgetGridLayout(
+        columns: Int,
+        rows: Int,
+        slots: MutableList<String>
+    ): Map<Int, WidgetGridPlacement> {
+        val capacity = columns * rows
+        val occupied = BooleanArray(capacity)
+        val placements = linkedMapOf<Int, WidgetGridPlacement>()
+
+        fun canPlace(column: Int, row: Int, width: Int, height: Int): Boolean {
+            if (column < 0 || row < 0 || column + width > columns || row + height > rows) return false
+            for (y in row until row + height) {
+                for (x in column until column + width) {
+                    if (occupied[y * columns + x]) return false
+                }
             }
-            column = column.coerceIn(0, columns - columnSpan)
-            row = row.coerceIn(0, rows - rowSpan)
+            return true
+        }
 
+        fun findPlacement(width: Int, height: Int): WidgetGridPlacement? {
+            for (y in 0..(rows - height)) {
+                for (x in 0..(columns - width)) {
+                    if (canPlace(x, y, width, height)) return WidgetGridPlacement(x, y, width, height)
+                }
+            }
+            return null
+        }
+
+        settings.getWidgetIds(currentPage).forEach { widgetId ->
+            if (appWidgetManager.getAppWidgetInfo(widgetId) == null) return@forEach
+            val saved = settings.getWidgetGridLayout(widgetId)
+            val wantedWidth = saved[2].coerceIn(1, columns)
+            val wantedHeight = saved[3].coerceIn(1, rows)
+            var placement: WidgetGridPlacement? = null
+            if (saved[0] >= 0 && saved[1] >= 0 &&
+                canPlace(saved[0], saved[1], wantedWidth, wantedHeight)
+            ) {
+                placement = WidgetGridPlacement(saved[0], saved[1], wantedWidth, wantedHeight)
+            } else {
+                for (height in wantedHeight downTo 1) {
+                    for (width in wantedWidth downTo 1) {
+                        placement = findPlacement(width, height)
+                        if (placement != null) break
+                    }
+                    if (placement != null) break
+                }
+            }
+            if (placement != null) {
+                placements[widgetId] = placement
+                for (y in placement.row until placement.row + placement.rowSpan) {
+                    for (x in placement.column until placement.column + placement.columnSpan) {
+                        occupied[y * columns + x] = true
+                    }
+                }
+                settings.setWidgetGridLayout(widgetId, placement.column, placement.row, placement.columnSpan, placement.rowSpan)
+            }
+        }
+
+        var shortcutsChanged = false
+        for (index in 0 until minOf(capacity, slots.size)) {
+            if (!occupied[index] || slots[index].isBlank()) continue
+            val destination = (0 until capacity).firstOrNull {
+                !occupied[it] && slots[it].isBlank()
+            } ?: (capacity until slots.size).firstOrNull { slots[it].isBlank() }
+            if (destination != null) {
+                slots[destination] = slots[index]
+                slots[index] = ""
+                shortcutsChanged = true
+            }
+        }
+        if (shortcutsChanged) settings.setHomeShortcutGrid(currentPage, slots, 64)
+        return placements
+    }
+
+    private fun isWidgetCellOccupied(page: Int, index: Int, columns: Int, rows: Int): Boolean {
+        val column = index % columns
+        val row = index / columns
+        return settings.getWidgetIds(page).any { widgetId ->
+            val saved = settings.getWidgetGridLayout(widgetId)
+            val startColumn = saved[0]
+            val startRow = saved[1]
+            val width = saved[2].coerceIn(1, columns)
+            val height = saved[3].coerceIn(1, rows)
+            startColumn >= 0 && startRow >= 0 &&
+                column >= startColumn && column < startColumn + width &&
+                row >= startRow && row < startRow + height
+        }
+    }
+
+    private fun isWidgetRectAvailable(
+        widgetId: Int, column: Int, row: Int, columnSpan: Int, rowSpan: Int,
+        columns: Int, rows: Int
+    ): Boolean {
+        if (column < 0 || row < 0 || column + columnSpan > columns || row + rowSpan > rows) return false
+        return settings.getWidgetIds(currentPage).filter { it != widgetId }.none { otherId ->
+            val other = settings.getWidgetGridLayout(otherId)
+            val otherColumn = other[0]
+            val otherRow = other[1]
+            val otherWidth = other[2].coerceIn(1, columns)
+            val otherHeight = other[3].coerceIn(1, rows)
+            otherColumn >= 0 && otherRow >= 0 &&
+                column < otherColumn + otherWidth && column + columnSpan > otherColumn &&
+                row < otherRow + otherHeight && row + rowSpan > otherRow
+        }
+    }
+
+    private fun addWidgetsToGrid(
+        grid: GridLayout, columns: Int, rows: Int,
+        placements: Map<Int, WidgetGridPlacement>
+    ) {
+        settings.getWidgetIds(currentPage).forEach { widgetId ->
+            val info = appWidgetManager.getAppWidgetInfo(widgetId) ?: return@forEach
+            val placement = placements[widgetId] ?: return@forEach
+            var column = placement.column
+            var row = placement.row
+            var columnSpan = placement.columnSpan
+            var rowSpan = placement.rowSpan
             val wrapper = FrameLayout(this).apply {
                 background = rounded(Color.argb(38, 255, 255, 255), 14)
                 clipToOutline = true
                 elevation = dp(5).toFloat()
             }
-
             try {
                 val hostView = appWidgetHost.createView(this, widgetId, info)
                 hostView.setAppWidget(widgetId, info)
                 wrapper.addView(hostView, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                 ))
             } catch (_: Exception) {
                 wrapper.addView(TextView(this).apply {
@@ -1436,8 +1539,7 @@ class MainActivity : Activity() {
                     setTextColor(textColor)
                     gravity = Gravity.CENTER
                 }, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                 ))
             }
 
@@ -1445,18 +1547,18 @@ class MainActivity : Activity() {
                 val header = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    background = rounded(Color.argb(205, 35, 39, 47), 9)
+                    background = rounded(Color.argb(215, 35, 39, 47), 9)
                     elevation = dp(4).toFloat()
                 }
                 val moveHandle = TextView(this).apply {
-                    text = "⠿  ${info.loadLabel(packageManager)}  ·  Move"
+                    text = "⠿  ${info.loadLabel(packageManager)}  ·  Drag to move"
                     textSize = 11f
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(9), 0, dp(6), 0)
+                    setPadding(dp(10), 0, dp(6), 0)
+                    isClickable = true
                 }
-                header.addView(moveHandle, LinearLayout.LayoutParams(0, dp(34), 1f))
-
+                header.addView(moveHandle, LinearLayout.LayoutParams(0, dp(38), 1f))
                 val remove = TextView(this).apply {
                     text = "×"
                     textSize = 23f
@@ -1467,12 +1569,9 @@ class MainActivity : Activity() {
                     isClickable = true
                     setOnClickListener { showWidgetOptions(widgetId) }
                 }
-                header.addView(remove, LinearLayout.LayoutParams(dp(38), dp(34)))
-
+                header.addView(remove, LinearLayout.LayoutParams(dp(40), dp(38)))
                 wrapper.addView(header, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(34),
-                    Gravity.TOP
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(38), Gravity.TOP
                 ))
 
                 moveHandle.setOnTouchListener(object : View.OnTouchListener {
@@ -1485,22 +1584,22 @@ class MainActivity : Activity() {
                         val cellHeight = (grid.height.toFloat() / rows).coerceAtLeast(1f)
                         when (event.action) {
                             MotionEvent.ACTION_DOWN -> {
-                                downX = event.rawX
-                                downY = event.rawY
-                                startColumn = column
-                                startRow = row
+                                downX = event.rawX; downY = event.rawY
+                                startColumn = column; startRow = row
                                 return true
                             }
                             MotionEvent.ACTION_MOVE -> {
-                                column = (startColumn + ((event.rawX - downX) / cellWidth).toInt())
-                                    .coerceIn(0, columns - columnSpan)
-                                row = (startRow + ((event.rawY - downY) / cellHeight).toInt())
-                                    .coerceIn(0, rows - rowSpan)
-                                applyWidgetGridParams(grid, wrapper, row, column, rowSpan, columnSpan)
+                                val nextColumn = (startColumn + ((event.rawX - downX) / cellWidth).toInt()).coerceIn(0, columns - columnSpan)
+                                val nextRow = (startRow + ((event.rawY - downY) / cellHeight).toInt()).coerceIn(0, rows - rowSpan)
+                                if (isWidgetRectAvailable(widgetId, nextColumn, nextRow, columnSpan, rowSpan, columns, rows)) {
+                                    column = nextColumn; row = nextRow
+                                    applyWidgetGridParams(grid, wrapper, row, column, rowSpan, columnSpan)
+                                }
                                 return true
                             }
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                                 settings.setWidgetGridLayout(widgetId, column, row, columnSpan, rowSpan)
+                                updatePage()
                                 return true
                             }
                         }
@@ -1515,13 +1614,12 @@ class MainActivity : Activity() {
                         typeface = Typeface.DEFAULT_BOLD
                         gravity = Gravity.CENTER
                         setTextColor(Color.WHITE)
-                        background = rounded(Color.argb(225, 75, 105, 145), 8)
-                        elevation = dp(6).toFloat()
+                        background = rounded(Color.argb(235, 75, 105, 145), 8)
+                        elevation = dp(7).toFloat()
                     }
-                    val handleParams = when (edge) {
-                        "left", "right" -> FrameLayout.LayoutParams(dp(32), dp(64), handleGravity)
-                        else -> FrameLayout.LayoutParams(dp(48), dp(24), handleGravity)
-                    }
+                    val handleParams = if (edge == "left" || edge == "right")
+                        FrameLayout.LayoutParams(dp(34), dp(68), handleGravity)
+                    else FrameLayout.LayoutParams(dp(52), dp(26), handleGravity)
                     wrapper.addView(handle, handleParams)
                     handle.setOnTouchListener(object : View.OnTouchListener {
                         var downX = 0f
@@ -1535,34 +1633,40 @@ class MainActivity : Activity() {
                             val cellHeight = (grid.height.toFloat() / rows).coerceAtLeast(1f)
                             when (event.action) {
                                 MotionEvent.ACTION_DOWN -> {
-                                    downX = event.rawX
-                                    downY = event.rawY
-                                    startColumn = column
-                                    startRow = row
-                                    startColumns = columnSpan
-                                    startRows = rowSpan
+                                    downX = event.rawX; downY = event.rawY
+                                    startColumn = column; startRow = row
+                                    startColumns = columnSpan; startRows = rowSpan
                                     return true
                                 }
                                 MotionEvent.ACTION_MOVE -> {
                                     val dx = ((event.rawX - downX) / cellWidth).toInt()
                                     val dy = ((event.rawY - downY) / cellHeight).toInt()
+                                    var nextColumn = startColumn
+                                    var nextRow = startRow
+                                    var nextColumns = startColumns
+                                    var nextRows = startRows
                                     when (edge) {
                                         "left" -> {
-                                            column = (startColumn + dx).coerceIn(0, startColumn + startColumns - 1)
-                                            columnSpan = (startColumns - (column - startColumn)).coerceAtLeast(1)
+                                            nextColumn = (startColumn + dx).coerceIn(0, startColumn + startColumns - 1)
+                                            nextColumns = startColumns - (nextColumn - startColumn)
                                         }
-                                        "right" -> columnSpan = (startColumns + dx).coerceIn(1, columns - startColumn)
+                                        "right" -> nextColumns = (startColumns + dx).coerceIn(1, columns - startColumn)
                                         "top" -> {
-                                            row = (startRow + dy).coerceIn(0, startRow + startRows - 1)
-                                            rowSpan = (startRows - (row - startRow)).coerceAtLeast(1)
+                                            nextRow = (startRow + dy).coerceIn(0, startRow + startRows - 1)
+                                            nextRows = startRows - (nextRow - startRow)
                                         }
-                                        "bottom" -> rowSpan = (startRows + dy).coerceIn(1, rows - startRow)
+                                        "bottom" -> nextRows = (startRows + dy).coerceIn(1, rows - startRow)
                                     }
-                                    applyWidgetGridParams(grid, wrapper, row, column, rowSpan, columnSpan)
+                                    if (isWidgetRectAvailable(widgetId, nextColumn, nextRow, nextColumns, nextRows, columns, rows)) {
+                                        column = nextColumn; row = nextRow
+                                        columnSpan = nextColumns; rowSpan = nextRows
+                                        applyWidgetGridParams(grid, wrapper, row, column, rowSpan, columnSpan)
+                                    }
                                     return true
                                 }
                                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                                     settings.setWidgetGridLayout(widgetId, column, row, columnSpan, rowSpan)
+                                    updatePage()
                                     return true
                                 }
                             }
@@ -1570,7 +1674,6 @@ class MainActivity : Activity() {
                         }
                     })
                 }
-
                 addResizeHandle("↔", Gravity.CENTER_VERTICAL or Gravity.START, "left")
                 addResizeHandle("↔", Gravity.CENTER_VERTICAL or Gravity.END, "right")
                 addResizeHandle("↕", Gravity.TOP or Gravity.CENTER_HORIZONTAL, "top")
@@ -1581,8 +1684,7 @@ class MainActivity : Activity() {
                 GridLayout.spec(row, rowSpan, 1f),
                 GridLayout.spec(column, columnSpan, 1f)
             ).apply {
-                width = 0
-                height = 0
+                width = 0; height = 0
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             }
             grid.addView(wrapper, params)
@@ -1590,19 +1692,13 @@ class MainActivity : Activity() {
     }
 
     private fun applyWidgetGridParams(
-        grid: GridLayout,
-        wrapper: View,
-        row: Int,
-        column: Int,
-        rowSpan: Int,
-        columnSpan: Int
+        grid: GridLayout, wrapper: View, row: Int, column: Int, rowSpan: Int, columnSpan: Int
     ) {
         val params = GridLayout.LayoutParams(
             GridLayout.spec(row, rowSpan, 1f),
             GridLayout.spec(column, columnSpan, 1f)
         ).apply {
-            width = 0
-            height = 0
+            width = 0; height = 0
             setMargins(dp(2), dp(2), dp(2), dp(2))
         }
         wrapper.layoutParams = params
