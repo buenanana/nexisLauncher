@@ -26,7 +26,7 @@ class SettingsActivity : Activity() {
     private var categoryMotionDirection = 1f
 
     private val customizationPages = setOf(
-        "Home", "Dock", "App drawer", "Theme", "Animation"
+        "Home", "Dock", "App drawer", "Folders", "Theme", "Animation"
     )
 
     private val categories = listOf(
@@ -192,6 +192,10 @@ class SettingsActivity : Activity() {
                 addActionRow(content, "App Drawer", "Organize your apps, pages, labels, and search") {
                     activePage = "App drawer"
                     showCategory("App drawer")
+                }
+                addActionRow(content, "Folders", "Customize folder previews, backgrounds, and shape") {
+                    activePage = "Folders"
+                    showCategory("Folders")
                 }
                 addSection(content, "APPEARANCE & MOTION")
                 addActionRow(content, "Theme", "Customize colors, surfaces, shapes, and saved themes") {
@@ -374,6 +378,32 @@ class SettingsActivity : Activity() {
                     "Higher sensitivity requires a shorter swipe. The drawer follows your finger when opening or closing.",
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
+            }
+            "Folders" -> {
+                addPageHeading("Folders", "Set the default appearance for folders across your home screen")
+                addSection(content, "FOLDER PREVIEW")
+                addChoiceSetting(content, "Preview layout",
+                    listOf("2 × 2 grid", "3 × 3 grid", "Single icon"),
+                    settings.getDefaultFolderPreviewStyle()) {
+                    settings.setDefaultFolderPreviewStyle(it)
+                }
+                addSection(content, "FOLDER BACKGROUND")
+                addChoiceSetting(content, "Background style",
+                    listOf("Theme surface", "Slate", "Accent"),
+                    settings.getDefaultFolderAppearance()) {
+                    settings.setDefaultFolderAppearance(it)
+                }
+                addSlider(content, "Corner radius", 10, 28, settings.getDefaultFolderCornerRadius()) {
+                    settings.setDefaultFolderCornerRadius(it)
+                }
+                addSlider(content, "Background opacity", 50, 100, settings.getDefaultFolderOpacity()) {
+                    settings.setDefaultFolderOpacity(it)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "These defaults apply to existing folders and newly created folders. You can still customize an individual folder from its home screen edit controls.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(8), 0, dp(8)) })
             }
             "Hidden apps" -> {
                 addPageHeading("Hidden applications", "Choose which apps appear in the Nexis app drawer")

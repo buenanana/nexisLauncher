@@ -333,28 +333,59 @@ class LauncherSettings(context: Context) {
     }
 
     fun getFolderAppearance(id: String): Int =
-        preferences.getInt("folder_appearance_$id", 0).coerceIn(0, 2)
+        preferences.getInt("folder_appearance_$id", getDefaultFolderAppearance()).coerceIn(0, 2)
+
+    fun getDefaultFolderAppearance(): Int = preferences.getInt("folder_default_appearance", 0).coerceIn(0, 2)
+    fun setDefaultFolderAppearance(value: Int) {
+        preferences.edit().putInt("folder_default_appearance", value.coerceIn(0, 2)).apply()
+        forEachFolderId { id -> setFolderAppearance(id, value) }
+    }
+
+    fun getDefaultFolderPreviewStyle(): Int = preferences.getInt("folder_default_preview_style", 0).coerceIn(0, 2)
+    fun setDefaultFolderPreviewStyle(value: Int) {
+        preferences.edit().putInt("folder_default_preview_style", value.coerceIn(0, 2)).apply()
+        forEachFolderId { id -> setFolderPreviewStyle(id, value) }
+    }
+
+    fun getDefaultFolderCornerRadius(): Int = preferences.getInt("folder_default_radius", 16).coerceIn(10, 28)
+    fun setDefaultFolderCornerRadius(value: Int) {
+        preferences.edit().putInt("folder_default_radius", value.coerceIn(10, 28)).apply()
+        forEachFolderId { id -> setFolderCornerRadius(id, value) }
+    }
+
+    fun getDefaultFolderOpacity(): Int = preferences.getInt("folder_default_opacity", 92).coerceIn(50, 100)
+    fun setDefaultFolderOpacity(value: Int) {
+        preferences.edit().putInt("folder_default_opacity", value.coerceIn(50, 100)).apply()
+        forEachFolderId { id -> setFolderOpacity(id, value) }
+    }
+
+    private fun forEachFolderId(action: (String) -> Unit) {
+        val nextId = preferences.getInt("next_folder_id", 1)
+        for (id in 1 until nextId) {
+            if (preferences.contains("folder_apps_$id")) action(id.toString())
+        }
+    }
 
     fun setFolderAppearance(id: String, appearance: Int) {
         preferences.edit().putInt("folder_appearance_$id", appearance.coerceIn(0, 2)).apply()
     }
 
     fun getFolderPreviewStyle(id: String): Int =
-        preferences.getInt("folder_preview_style_$id", 0).coerceIn(0, 2)
+        preferences.getInt("folder_preview_style_$id", getDefaultFolderPreviewStyle()).coerceIn(0, 2)
 
     fun setFolderPreviewStyle(id: String, style: Int) {
         preferences.edit().putInt("folder_preview_style_$id", style.coerceIn(0, 2)).apply()
     }
 
     fun getFolderCornerRadius(id: String): Int =
-        preferences.getInt("folder_radius_$id", 16).coerceIn(10, 28)
+        preferences.getInt("folder_radius_$id", getDefaultFolderCornerRadius()).coerceIn(10, 28)
 
     fun setFolderCornerRadius(id: String, radius: Int) {
         preferences.edit().putInt("folder_radius_$id", radius.coerceIn(10, 28)).apply()
     }
 
     fun getFolderOpacity(id: String): Int =
-        preferences.getInt("folder_opacity_$id", 92).coerceIn(50, 100)
+        preferences.getInt("folder_opacity_$id", getDefaultFolderOpacity()).coerceIn(50, 100)
 
     fun setFolderOpacity(id: String, opacity: Int) {
         preferences.edit().putInt("folder_opacity_$id", opacity.coerceIn(50, 100)).apply()
