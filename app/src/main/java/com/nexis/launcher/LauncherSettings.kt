@@ -406,6 +406,20 @@ class LauncherSettings(context: Context) {
     fun getDrawerOpacity(): Int = preferences.getInt("drawer_opacity", 86).coerceIn(40, 100)
     fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply()
 }
+    fun getDrawerOpenSensitivity(): Int =
+        preferences.getInt("drawer_open_sensitivity", 50).coerceIn(1, 100)
+
+    fun setDrawerOpenSensitivity(value: Int) {
+        preferences.edit().putInt("drawer_open_sensitivity", value.coerceIn(1, 100)).apply()
+    }
+
+    fun getDrawerCloseSensitivity(): Int =
+        preferences.getInt("drawer_close_sensitivity", 50).coerceIn(1, 100)
+
+    fun setDrawerCloseSensitivity(value: Int) {
+        preferences.edit().putInt("drawer_close_sensitivity", value.coerceIn(1, 100)).apply()
+    }
+
     fun isCustomThemeEnabled(): Boolean =
         preferences.getBoolean("custom_theme_enabled", false)
 

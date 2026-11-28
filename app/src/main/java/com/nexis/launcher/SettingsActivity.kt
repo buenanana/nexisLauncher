@@ -178,6 +178,18 @@ class SettingsActivity : Activity() {
                 addSlider(content, "Icon size", 24, 96, settings.getIconSize(), 4) {
                     settings.setIconSize(it)
                 }
+                addSection(content, "GESTURES")
+                addSlider(content, "Open gesture sensitivity", 1, 100, settings.getDrawerOpenSensitivity(), 1) {
+                    settings.setDrawerOpenSensitivity(it)
+                }
+                addSlider(content, "Close gesture sensitivity", 1, 100, settings.getDrawerCloseSensitivity(), 1) {
+                    settings.setDrawerCloseSensitivity(it)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Higher sensitivity requires a shorter swipe. The drawer follows your finger when opening or closing.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(4), 0, dp(8)) })
             }
             "Hidden apps" -> {
                 addPageHeading("Hidden applications", "Choose which apps appear in the Nexis app drawer")

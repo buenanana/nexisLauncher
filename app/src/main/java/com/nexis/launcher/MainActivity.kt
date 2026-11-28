@@ -146,6 +146,11 @@ class MainActivity : Activity() {
         drawer.alpha = 1f - (offset / height) * 0.18f
     }
 
+    private fun drawerGestureThreshold(sensitivity: Int): Float {
+        val normalized = (sensitivity.coerceIn(1, 100) - 1) / 99f
+        return 0.55f - normalized * 0.43f
+    }
+
     private fun settleDrawer(open: Boolean) {
         val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
         drawer.animate().cancel()
@@ -2583,11 +2588,8 @@ class MainActivity : Activity() {
                     if (drawerGestureActive) {
                         val distance = (event.rawY - handleStartY).coerceAtLeast(0f)
                         val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
-                        if (distance <= ViewConfiguration.get(this).scaledTouchSlop) {
-                            settleDrawer(true)
-                        } else {
-                            settleDrawer(distance > height * 0.28f)
-                        }
+                        val closeThreshold = height * drawerGestureThreshold(settings.getDrawerCloseSensitivity())
+                        settleDrawer(distance < closeThreshold)
                     }
                     drawerGestureActive = false
                     true
@@ -2668,36 +2670,62 @@ class MainActivity : Activity() {
 
         var scrollStartX = 0f
         var scrollStartY = 0f
+        var listCloseTracking = false
 
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            isVerticalScrollBarEnabled = false
+        val scroll = object : ScrollView(this) {
+            private val gestureSlop = ViewConfiguration.get(context).scaledTouchSlop
 
-            addView(appGrid)
-
-            setOnTouchListener { _, event ->
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
                         scrollStartX = event.x
                         scrollStartY = event.y
+                        listCloseTracking = false
                     }
-
-                    MotionEvent.ACTION_UP -> {
+                    MotionEvent.ACTION_MOVE -> {
                         val dx = event.x - scrollStartX
                         val dy = event.y - scrollStartY
-
-                        val verticalSwipe =
-                            dy > dp(35) &&
-                            abs(dy) > abs(dx) * 1.2f
-
-                        if (scrollY == 0 && verticalSwipe) {
-                            closeDrawer()
+                        if (scrollY <= 0 && dy > gestureSlop && abs(dy) > abs(dx) * 1.2f) {
+                            listCloseTracking = true
+                            return true
                         }
                     }
                 }
-
-                false
+                return super.onInterceptTouchEvent(event)
             }
+
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                when (event.action) {
+                    MotionEvent.ACTION_MOVE -> {
+                        if (listCloseTracking) {
+                            val distance = (event.y - scrollStartY).coerceAtLeast(0f)
+                            val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                            drawer.translationY = distance.coerceAtMost(height)
+                            drawer.alpha = 1f - (drawer.translationY / height) * 0.18f
+                            return true
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (listCloseTracking) {
+                            val distance = (event.y - scrollStartY).coerceAtLeast(0f)
+                            val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                            val closeThreshold = height * drawerGestureThreshold(settings.getDrawerCloseSensitivity())
+                            settleDrawer(distance < closeThreshold)
+                            listCloseTracking = false
+                            return true
+                        }
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        if (listCloseTracking) settleDrawer(true)
+                        listCloseTracking = false
+                    }
+                }
+                return if (listCloseTracking) true else super.onTouchEvent(event)
+            }
+        }.apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(appGrid)
         }
 
         search.addTextChangedListener(object : TextWatcher {
@@ -3003,7 +3031,7 @@ class MainActivity : Activity() {
                         if (drawerTracking) {
                             val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                             val progress = -dy / height
-                            settleDrawer(progress >= 0.42f)
+                            settleDrawer(progress >= drawerGestureThreshold(settings.getDrawerOpenSensitivity()))
                         } else if (abs(dx) > dp(35) && abs(dx) > abs(dy) * 1.2f) {
                             onSwipe(if (dx < 0) "left" else "right")
                         } else if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
