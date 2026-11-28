@@ -427,6 +427,9 @@ class SettingsActivity : Activity() {
                     settings.setThemeMode(it)
                     settings.setCustomThemeEnabled(false)
                     settings.setThemePresetId("custom")
+                    NexisDesign.configure(this)
+                    NexisDesign.configureSystemBars(this)
+                    settings.requestThemeRefresh()
                 }
                 addChoiceSetting(content, "Accent color",
                     listOf("Titanium", "Ice Blue", "Violet", "Amber", "Mint", "Rose"),
@@ -434,6 +437,9 @@ class SettingsActivity : Activity() {
                     settings.setAccentPreset(it)
                     settings.setCustomThemeEnabled(false)
                     settings.setThemePresetId("custom")
+                    NexisDesign.configure(this)
+                    NexisDesign.configureSystemBars(this)
+                    settings.requestThemeRefresh()
                 }
 
                 addSection(content, "ICON SHAPES")
@@ -451,12 +457,14 @@ class SettingsActivity : Activity() {
                     settings.setInterfaceCornerStyle(it)
                     settings.setThemePresetId("custom")
                     NexisDesign.configure(this)
+                    settings.requestThemeRefresh()
                 }
 
                 addSlider(content, "Overall corner radius", 70, 140, settings.getInterfaceRadiusScale(), 5) {
                     settings.setInterfaceRadiusScale(it)
                     settings.setThemePresetId("custom")
                     NexisDesign.configure(this)
+                    settings.requestThemeRefresh()
                 }
                 content.addView(NexisDesign.text(
                     this,
@@ -503,6 +511,7 @@ class SettingsActivity : Activity() {
                     listOf("Wallpaper", "Solid surface"),
                     settings.getHomeBackgroundStyle()) {
                     settings.setHomeBackgroundStyle(it)
+                    settings.requestThemeRefresh()
                 }
 
                 addSection(content, "DOCK")
@@ -510,10 +519,13 @@ class SettingsActivity : Activity() {
                     listOf("Frosted glass", "Solid", "Minimal"),
                     settings.getDockStyle()) {
                     settings.setDockStyle(it)
+                    NexisDesign.configure(this)
+                    settings.requestThemeRefresh()
                 }
                 addSlider(content, "Dock opacity", 40, 100, settings.getDockOpacity()) {
                     settings.setDockOpacity(it)
                     NexisDesign.configure(this)
+                    settings.requestThemeRefresh()
                 }
                 addActionRow(content, "Reset dock appearance", "Restore frosted glass and default opacity") {
                     settings.setDockStyle(0)
@@ -525,6 +537,7 @@ class SettingsActivity : Activity() {
                 addSlider(content, "Drawer background opacity", 40, 100, settings.getDrawerOpacity()) {
                     settings.setDrawerOpacity(it)
                     NexisDesign.configure(this)
+                    settings.requestThemeRefresh()
                 }
                 addActionRow(content, "Reset drawer appearance", "Restore default background opacity") {
                     settings.setDrawerOpacity(86)
@@ -760,6 +773,7 @@ class SettingsActivity : Activity() {
         settings.setInterfaceRadiusScale(preset.radiusScale)
         settings.setHomeBackgroundStyle(0)
         NexisDesign.configure(this)
+        settings.requestThemeRefresh()
         NexisDesign.configureSystemBars(this)
         buildSettings()
     }
@@ -1036,6 +1050,7 @@ class SettingsActivity : Activity() {
                     settings.setThemePresetId("custom")
                     NexisDesign.configure(this)
                     NexisDesign.configureSystemBars(this)
+                    settings.requestThemeRefresh()
                     dialog.dismiss()
                     buildSettings()
                 } catch (_: IllegalArgumentException) {
