@@ -868,23 +868,21 @@ class MainActivity : Activity() {
             }
         }
 
-        val pageContent = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val pageContent = FrameLayout(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
         }
         pageContent.addView(
-            buildWidgetSection(),
-            LinearLayout.LayoutParams(
+            grid,
+            FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
         pageContent.addView(
-            grid,
-            LinearLayout.LayoutParams(
+            buildWidgetSection(),
+            FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
         pageContainer.addView(
@@ -1446,7 +1444,6 @@ class MainActivity : Activity() {
             visibility = if (ids.isEmpty()) View.GONE else View.VISIBLE
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val canvasHeight = dp(320)
         ids.forEachIndexed { index, widgetId ->
             val info = appWidgetManager.getAppWidgetInfo(widgetId) ?: return@forEachIndexed
             val width = settings.getWidgetWidth(widgetId).coerceIn(150, 520)
@@ -1576,8 +1573,9 @@ class MainActivity : Activity() {
                 topMargin = top
             })
         }
-        section.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, canvasHeight
+        section.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
         )
         return section
     }
