@@ -49,8 +49,26 @@ class LauncherSettings(context: Context) {
 
     fun setPageCount(count: Int) {
         preferences.edit()
-            .putInt("page_count", count.coerceAtLeast(1))
+            .putInt("page_count", count.coerceIn(1, 10))
             .apply()
+    }
+
+    fun removePage(page: Int) {
+        val count = getPageCount()
+        if (count <= 1 || page !in 0 until count) return
+
+        val editor = preferences.edit()
+        for (index in page until count - 1) {
+            val nextPage = preferences.getString("home_shortcuts_${index + 1}", null)
+            if (nextPage == null) {
+                editor.remove("home_shortcuts_$index")
+            } else {
+                editor.putString("home_shortcuts_$index", nextPage)
+            }
+        }
+        editor.remove("home_shortcuts_${count - 1}")
+        editor.putInt("page_count", count - 1)
+        editor.apply()
     }
 
     fun getCurrentPage(): Int {

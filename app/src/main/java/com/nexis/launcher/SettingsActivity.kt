@@ -67,20 +67,6 @@ class SettingsActivity : Activity() {
 
         addSection(content, "HOME SCREEN")
 
-        val pageLabel = addSlider(
-            content,
-            "Number of pages",
-            1,
-            6,
-            settings.getPageCount()
-        ) { value ->
-            settings.setPageCount(value)
-
-            if (settings.getCurrentPage() >= value) {
-                settings.setCurrentPage(value - 1)
-            }
-        }
-
         addSwitch(
             content,
             "Show clock and date",

@@ -519,6 +519,22 @@ class MainActivity : Activity() {
             .start()
     }
 
+    private fun gridCellBackground(highlight: Boolean = false): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(
+                if (highlight) Color.argb(45, 255, 255, 255)
+                else Color.TRANSPARENT
+            )
+            cornerRadius = dp(12).toFloat()
+            if (editPanelOpen) {
+                setStroke(
+                    dp(1),
+                    Color.argb(if (highlight) 190 else 85, 255, 255, 255)
+                )
+            }
+        }
+    }
+
     private fun updatePage() {
         pageContainer.removeAllViews()
 
@@ -541,14 +557,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(18), dp(10), dp(18), dp(10))
             background = rounded(Color.argb(220, 150, 45, 55), 18)
-            visibility = View.GONE
+            visibility = if (editPanelOpen) View.VISIBLE else View.GONE
         }
 
         repeat(capacity) { index ->
             val packageName = slots[index]
             val cell = FrameLayout(this).apply {
                 setPadding(dp(3), dp(4), dp(3), dp(4))
-                setBackgroundColor(Color.TRANSPARENT)
+                background = gridCellBackground()
             }
 
             if (packageName.isNotBlank()) {
@@ -562,7 +578,13 @@ class MainActivity : Activity() {
                         setPadding(dp(2), dp(4), dp(2), dp(4))
                         isClickable = true
                         isFocusable = true
-                        setOnClickListener { launchApp(info) }
+                        setOnClickListener {
+                            if (editPanelOpen) {
+                                showShortcutOptions(packageName)
+                            } else {
+                                launchApp(info)
+                            }
+                        }
                         setOnLongClickListener {
                             val clip = ClipData.newPlainText("nexis-shortcut", packageName)
                             startDragAndDrop(
@@ -597,6 +619,51 @@ class MainActivity : Activity() {
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
                     )
+
+                    if (editPanelOpen) {
+                        val removeButton = TextView(this).apply {
+                            text = "×"
+                            textSize = 17f
+                            typeface = Typeface.DEFAULT_BOLD
+                            gravity = Gravity.CENTER
+                            setTextColor(Color.WHITE)
+                            background = rounded(Color.argb(225, 150, 45, 55), 20)
+                            isClickable = true
+                            isFocusable = true
+                            setOnClickListener {
+                                settings.removeHomeShortcut(currentPage, packageName)
+                                updatePage()
+                            }
+                        }
+                        cell.addView(
+                            removeButton,
+                            FrameLayout.LayoutParams(
+                                dp(25),
+                                dp(25),
+                                Gravity.TOP or Gravity.END
+                            )
+                        )
+                    }
+                }
+            } else if (editPanelOpen) {
+                val addHint = TextView(this).apply {
+                    text = "+\nAdd app"
+                    textSize = 12f
+                    setTextColor(Color.argb(190, 255, 255, 255))
+                    gravity = Gravity.CENTER
+                    isClickable = false
+                }
+                cell.addView(
+                    addHint,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+                cell.isClickable = true
+                cell.isFocusable = true
+                cell.setOnClickListener {
+                    showAppPicker(index)
                 }
             }
 
@@ -604,14 +671,11 @@ class MainActivity : Activity() {
                 when (event.action) {
                     android.view.DragEvent.ACTION_DRAG_STARTED -> true
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
-                        cell.background = rounded(
-                            Color.argb(55, 255, 255, 255),
-                            12
-                        )
+                        cell.background = gridCellBackground(true)
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_EXITED -> {
-                        cell.setBackgroundColor(Color.TRANSPARENT)
+                        cell.background = gridCellBackground()
                         true
                     }
                     android.view.DragEvent.ACTION_DROP -> {
@@ -632,7 +696,7 @@ class MainActivity : Activity() {
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                        cell.setBackgroundColor(Color.TRANSPARENT)
+                        cell.background = gridCellBackground()
                         true
                     }
                     else -> true
@@ -657,7 +721,8 @@ class MainActivity : Activity() {
                     true
                 }
                 android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                    removeTarget.visibility = View.GONE
+                    removeTarget.visibility =
+                        if (editPanelOpen) View.VISIBLE else View.GONE
                     true
                 }
                 else -> true
@@ -696,9 +761,9 @@ class MainActivity : Activity() {
             }
         )
 
-        if (slots.take(capacity).none { it.isNotBlank() }) {
+        if (slots.take(capacity).none { it.isNotBlank() } && !editPanelOpen) {
             val empty = TextView(this).apply {
-                text = "Long-press an app in the drawer\\nto add it here"
+                text = "Long-press an app in the drawer\nto add it here"
                 textSize = 12f
                 letterSpacing = 0.04f
                 setTextColor(mutedColor)
@@ -724,119 +789,66 @@ class MainActivity : Activity() {
 
     private fun buildEditPanel() {
         editOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            setBackgroundColor(Color.TRANSPARENT)
             visibility = View.GONE
-
-            setOnClickListener {
-                closeEditPanel()
-            }
+            isClickable = false
         }
 
-        val panel = LinearLayout(this).apply {
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(
-                Color.rgb(35, 39, 47),
-                26
-            )
-            setPadding(dp(18), dp(18), dp(18), dp(22))
-            isClickable = true
-            isFocusable = true
+            gravity = Gravity.CENTER
+            background = rounded(Color.argb(225, 35, 39, 47), 18)
+            setPadding(dp(18), dp(12), dp(18), dp(12))
         }
 
         val title = TextView(this).apply {
-            text = "Customize Nexis"
-            textSize = 19f
+            text = "Editing home screen"
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(textColor)
             gravity = Gravity.CENTER
         }
+        header.addView(title)
 
-        panel.addView(
-            title,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(42)
-            )
-        )
+        val headerParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP
+        ).apply {
+            setMargins(dp(18), dp(28), dp(18), 0)
+        }
+        editOverlay.addView(header, headerParams)
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(Color.argb(238, 35, 39, 47), 24)
+            setPadding(dp(12), dp(12), dp(12), dp(14))
+            isClickable = true
+            isFocusable = true
+        }
 
         val options = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
 
-        addEditOption(
-            options,
-            "▧",
-            "Wallpaper"
-        ) {
-            closeEditPanel()
-
-            Toast.makeText(
-                this,
-                "Wallpaper customization is coming soon",
-                Toast.LENGTH_SHORT
-            ).show()
+        addEditOption(options, "+", "Add app") {
+            showAppPicker(null)
         }
 
-        addEditOption(
-            options,
-            "▦",
-            "Widgets"
-        ) {
-            closeEditPanel()
-
-            Toast.makeText(
-                this,
-                "Widget support is coming soon",
-                Toast.LENGTH_SHORT
-            ).show()
+        addEditOption(options, "▦", "Pages") {
+            showPageManager()
         }
 
-        addEditOption(
-            options,
-            "⚙",
-            "Settings"
-        ) {
+        addEditOption(options, "✓", "Done") {
             closeEditPanel()
-            openSettings()
-        }
-
-        addEditOption(
-            options,
-            "▤",
-            "Home screen"
-        ) {
-            closeEditPanel()
-            openSettings()
         }
 
         panel.addView(
             options,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(100)
-            )
-        )
-
-        val closeButton = TextView(this).apply {
-            text = "Done"
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(textColor)
-            background = rounded(panelColor, 14)
-            isClickable = true
-            isFocusable = true
-
-            setOnClickListener {
-                closeEditPanel()
-            }
-        }
-
-        panel.addView(
-            closeButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(44)
+                dp(88)
             )
         )
 
@@ -845,14 +857,8 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM
         ).apply {
-            setMargins(
-                dp(14),
-                0,
-                dp(14),
-                dp(18)
-            )
+            setMargins(dp(14), 0, dp(14), dp(18))
         }
-
         editOverlay.addView(panel, panelParams)
 
         root.addView(
@@ -921,6 +927,7 @@ class MainActivity : Activity() {
         if (drawerOpen || editPanelOpen) return
 
         editPanelOpen = true
+        updatePage()
         editOverlay.visibility = View.VISIBLE
         editOverlay.alpha = 0f
 
@@ -935,6 +942,7 @@ class MainActivity : Activity() {
         if (!editPanelOpen) return
 
         editPanelOpen = false
+        updatePage()
 
         editOverlay.animate()
             .alpha(0f)
@@ -944,6 +952,140 @@ class MainActivity : Activity() {
                 editOverlay.alpha = 1f
             }
             .start()
+    }
+
+    private fun showAppPicker(targetIndex: Int?) {
+        val names = apps.map {
+            it.loadLabel(packageManager).toString()
+        }.toTypedArray()
+
+        if (apps.isEmpty()) {
+            Toast.makeText(this, "No applications found", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Add app to home screen")
+            .setItems(names) { _, selected ->
+                val packageName = apps[selected].activityInfo.packageName
+                val capacity = settings.getHomeGridColumns() * settings.getHomeGridRows()
+
+                if (targetIndex != null) {
+                    val slots = settings.getHomeShortcutGrid(currentPage, 64)
+                    if (slots.contains(packageName)) {
+                        Toast.makeText(this, "This app is already on this page", Toast.LENGTH_SHORT).show()
+                    } else if (targetIndex !in 0 until capacity || slots[targetIndex].isNotBlank()) {
+                        Toast.makeText(this, "That slot is no longer available", Toast.LENGTH_SHORT).show()
+                    } else {
+                        slots[targetIndex] = packageName
+                        settings.setHomeShortcutGrid(currentPage, slots, 64)
+                        updatePage()
+                    }
+                } else if (settings.addHomeShortcut(currentPage, packageName)) {
+                    updatePage()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "No empty slots available, or this app is already on the page",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showShortcutOptions(packageName: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Home screen shortcut")
+            .setItems(arrayOf("Move to another page", "Remove shortcut")) { _, choice ->
+                when (choice) {
+                    0 -> {
+                        val pages = (0 until totalPages).filter { it != currentPage }
+                        if (pages.isEmpty()) {
+                            Toast.makeText(this, "There are no other pages", Toast.LENGTH_SHORT).show()
+                            return@setItems
+                        }
+                        val labels = pages.map { "Page ${it + 1}" }.toTypedArray()
+                        AlertDialog.Builder(this)
+                            .setTitle("Move to page")
+                            .setItems(labels) { _, selected ->
+                                val destinationPage = pages[selected]
+                                val capacity = settings.getHomeGridColumns() * settings.getHomeGridRows()
+                                val destination = settings.getHomeShortcutGrid(destinationPage, 64)
+                                val emptyIndex = (0 until capacity).firstOrNull {
+                                    destination[it].isBlank()
+                                }
+                                if (destination.contains(packageName)) {
+                                    Toast.makeText(this, "That page already has this app", Toast.LENGTH_SHORT).show()
+                                } else if (emptyIndex == null) {
+                                    Toast.makeText(this, "That page is full", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val source = settings.getHomeShortcutGrid(currentPage, 64)
+                                    val sourceIndex = source.indexOf(packageName)
+                                    if (sourceIndex >= 0) {
+                                        source[sourceIndex] = ""
+                                        destination[emptyIndex] = packageName
+                                        settings.setHomeShortcutGrid(currentPage, source, 64)
+                                        settings.setHomeShortcutGrid(destinationPage, destination, 64)
+                                        updatePage()
+                                    }
+                                }
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                    1 -> {
+                        settings.removeHomeShortcut(currentPage, packageName)
+                        updatePage()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showPageManager() {
+        val pageLabels = (0 until totalPages).map {
+            "Page ${it + 1}" + if (it == currentPage) "  • Current" else ""
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Manage pages")
+            .setItems(pageLabels) { _, selected ->
+                currentPage = selected
+                settings.setCurrentPage(currentPage)
+                updatePage()
+            }
+            .setPositiveButton("Add page") { _, _ ->
+                if (totalPages >= 10) {
+                    Toast.makeText(this, "You can have up to 10 pages", Toast.LENGTH_SHORT).show()
+                } else {
+                    currentPage = totalPages
+                    settings.setPageCount(totalPages + 1)
+                    settings.setCurrentPage(currentPage)
+                    updatePage()
+                }
+            }
+            .setNegativeButton("Delete current") { _, _ ->
+                if (totalPages <= 1) {
+                    Toast.makeText(this, "You need to keep at least one page", Toast.LENGTH_SHORT).show()
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("Delete Page ${currentPage + 1}?")
+                        .setMessage("Shortcuts on this page will be removed.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete") { _, _ ->
+                            settings.removePage(currentPage)
+                            currentPage = currentPage.coerceAtMost(totalPages - 1)
+                            settings.setCurrentPage(currentPage)
+                            updatePage()
+                        }
+                        .show()
+                }
+            }
+            .setNeutralButton("Done", null)
+            .show()
     }
 
     // APP DRAWER
