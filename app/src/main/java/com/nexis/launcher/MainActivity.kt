@@ -959,7 +959,11 @@ class MainActivity : Activity() {
                 android.view.DragEvent.ACTION_DROP -> {
                     val packageName = event.clipData
                         .getItemAt(0).text?.toString().orEmpty()
-                    val dockPackages = settings.getDockPackages().toMutableList()
+                    val dockPackages = if (settings.hasCustomDock()) {
+                        settings.getDockPackages().toMutableList()
+                    } else {
+                        findDockApps().map { it.activityInfo.packageName }.toMutableList()
+                    }
                     if (dockPackages.remove(packageName)) {
                         settings.setDockPackages(dockPackages)
                         recreate()
