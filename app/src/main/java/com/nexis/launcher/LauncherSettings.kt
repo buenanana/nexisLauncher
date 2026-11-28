@@ -367,10 +367,10 @@ class LauncherSettings(context: Context) {
             .putBoolean("clock_visible", visible)
             .apply()
     }
-}
-
 
     // Customization engine
+
+// Customization engine
 
     fun getThemeMode(): Int = preferences.getInt("theme_mode", 0).coerceIn(0, 2)
     fun setThemeMode(value: Int) { preferences.edit().putInt("theme_mode", value.coerceIn(0, 2)).apply() }
@@ -388,4 +388,5 @@ class LauncherSettings(context: Context) {
     fun setDockOpacity(value: Int) { preferences.edit().putInt("dock_opacity", value.coerceIn(40, 100)).apply() }
 
     fun getDrawerOpacity(): Int = preferences.getInt("drawer_opacity", 86).coerceIn(40, 100)
-    fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply() }
+    fun setDrawerOpacity(value: Int) { preferences.edit().putInt("drawer_opacity", value.coerceIn(40, 100)).apply()
+}
