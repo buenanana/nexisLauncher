@@ -3434,52 +3434,99 @@ class MainActivity : Activity() {
         var downY = 0f
         var longPressHandled = false
         var menuOpened = false
+        var dragArmed = false
         var dragging = false
         var longPressTask: Runnable? = null
+        var menuTask: Runnable? = null
 
         view.setOnTouchListener { touched, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    touched.parent?.requestDisallowInterceptTouchEvent(true)
+                    // Drawer scrolling belongs to its ScrollView. Home icons keep
+                    // intercept disabled because their drag gesture is immediate.
+                    if (fromHome) touched.parent?.requestDisallowInterceptTouchEvent(true)
                     downX = event.rawX
                     downY = event.rawY
                     longPressHandled = false
                     menuOpened = false
+                    dragArmed = false
                     dragging = false
                     longPressTask?.let(handler::removeCallbacks)
+                    menuTask?.let(handler::removeCallbacks)
+
                     val task = Runnable {
                         if (!touched.isAttachedToWindow || dragging) return@Runnable
                         longPressHandled = true
-                        if (!(fromHome && editPanelOpen)) {
-                            menuOpened = true
-                            showAppContextMenu(touched, info, fromHome)
+                        if (fromHome) {
+                            if (!editPanelOpen) {
+                                menuOpened = true
+                                showAppContextMenu(touched, info, true)
+                            }
+                        } else {
+                            // A drawer icon must be held before it can be dragged.
+                            // If the user keeps holding without moving, show its menu.
+                            dragArmed = true
+                            touched.parent?.requestDisallowInterceptTouchEvent(true)
+                            val delayedMenu = Runnable {
+                                if (touched.isAttachedToWindow && !dragging && dragArmed) {
+                                    menuOpened = true
+                                    showAppContextMenu(touched, info, false)
+                                }
+                            }
+                            menuTask = delayedMenu
+                            handler.postDelayed(delayedMenu, 250L)
                         }
                     }
                     longPressTask = task
-                    handler.postDelayed(task, ViewConfiguration.getLongPressTimeout().toLong() + 250L)
+                    handler.postDelayed(task, ViewConfiguration.getLongPressTimeout().toLong())
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (menuOpened || longPressHandled) {
+                    if (menuOpened) {
                         true
                     } else {
                         val dx = event.rawX - downX
                         val dy = event.rawY - downY
-                        if (!dragging && kotlin.math.hypot(dx.toDouble(), dy.toDouble()) > touchSlop) {
-                            longPressTask?.let(handler::removeCallbacks)
-                            dragging = true
-                            val packageName = info.activityInfo.packageName
-                            val clipLabel = if (fromHome) "nexis-shortcut" else "nexis-drawer-app"
-                            val clip = ClipData.newPlainText(clipLabel, packageName)
-                            touched.startDragAndDrop(clip, View.DragShadowBuilder(touched), packageName, 0)
-                            true
-                        } else dragging
+                        val movedPastSlop = kotlin.math.hypot(dx.toDouble(), dy.toDouble()) > touchSlop
+
+                        if (fromHome) {
+                            if (longPressHandled) {
+                                true
+                            } else if (movedPastSlop) {
+                                longPressTask?.let(handler::removeCallbacks)
+                                dragging = true
+                                val packageName = info.activityInfo.packageName
+                                val clip = ClipData.newPlainText("nexis-shortcut", packageName)
+                                touched.startDragAndDrop(clip, View.DragShadowBuilder(touched), packageName, 0)
+                                true
+                            } else false
+                        } else {
+                            if (!dragArmed) {
+                                // Let the drawer scroll normally; moving before the
+                                // hold timeout cancels the possibility of a drag.
+                                if (movedPastSlop) {
+                                    longPressTask?.let(handler::removeCallbacks)
+                                    longPressTask = null
+                                }
+                                false
+                            } else if (movedPastSlop && !dragging) {
+                                menuTask?.let(handler::removeCallbacks)
+                                menuTask = null
+                                dragging = true
+                                val packageName = info.activityInfo.packageName
+                                val clip = ClipData.newPlainText("nexis-drawer-app", packageName)
+                                touched.startDragAndDrop(clip, View.DragShadowBuilder(touched), packageName, 0)
+                                true
+                            } else dragging || longPressHandled
+                        }
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     touched.parent?.requestDisallowInterceptTouchEvent(false)
                     longPressTask?.let(handler::removeCallbacks)
+                    menuTask?.let(handler::removeCallbacks)
                     longPressTask = null
+                    menuTask = null
                     dragging || menuOpened || longPressHandled
                 }
                 else -> dragging || menuOpened
