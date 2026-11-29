@@ -1642,7 +1642,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM
         ).apply {
-            setMargins(dp(14), 0, dp(14), dp(18))
+            setMargins(dp(14), 0, dp(14), navigationBarInset + dp(18))
         }
         editOverlay.addView(panel, panelParams)
 
@@ -1706,7 +1706,9 @@ class MainActivity : Activity() {
                 0,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 1f
-            )
+            ).apply {
+                setMargins(dp(4), dp(2), dp(4), dp(2))
+            }
         )
     }
 
@@ -3412,10 +3414,17 @@ class MainActivity : Activity() {
                         // An animated close leaves the drawer covering the underlying drop targets.
                         drawer.animate().cancel()
                         drawerOpen = false
-                        drawer.visibility = View.GONE
+                        // Keep the drawer attached until ACTION_DRAG_ENDED so Android can
+                        // finish dispatching this drag to the home screen and dock targets.
+                        drawer.visibility = View.INVISIBLE
                         drawer.translationY = 0f
                         drawer.alpha = 1f
                         drawer.setLayerType(View.LAYER_TYPE_NONE, null)
+                        true
+                    }
+                    android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                        topDragZone.visibility = View.GONE
+                        drawer.visibility = View.GONE
                         true
                     }
                     else -> true
