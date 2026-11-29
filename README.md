@@ -34,4 +34,4 @@ Please report issues through the repository's Issues tab.
 nexis Launcher is developed with Kotlin, with AI-assisted development.
 
 ## License
-insert legal-stuff here, you can view the MIT license that nexis uses at the file called "LICENSE".
+no license for now
