@@ -33,7 +33,8 @@ class SettingsActivity : Activity() {
         "Customize",
         "Hidden apps",
         "Icons",
-        "Developer"
+        "Developer",
+        "About"
     )
 
     private data class ThemePreset(
@@ -219,6 +220,34 @@ class SettingsActivity : Activity() {
                     activePage = "Animation"
                     showCategory("Animation")
                 }
+            }
+            "About" -> {
+                val packageInfo = packageManager.getPackageInfo(packageName, 0)
+                val versionName = packageInfo.versionName ?: "Unknown"
+                val versionCode = packageInfo.longVersionCode
+                val appName = getString(applicationInfo.labelRes.takeIf { it != 0 } ?: android.R.string.untitled)
+
+                addPageHeading("About nexis", "A little more about your launcher")
+                val identity = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 20)
+                    setPadding(dp(18), dp(18), dp(18), dp(18))
+                }
+                identity.addView(NexisDesign.text(this, "nexis", 25f, NexisDesign.textColor, true))
+                identity.addView(NexisDesign.text(this, "A launcher shaped around you", 13f, NexisDesign.mutedTextColor)
+                    .apply { setPadding(0, dp(4), 0, dp(14)) })
+                identity.addView(NexisDesign.text(this, "Version", 12f, NexisDesign.mutedTextColor))
+                identity.addView(NexisDesign.text(this, versionName, 19f, NexisDesign.textColor, true)
+                    .apply { setPadding(0, dp(2), 0, dp(10)) })
+                identity.addView(NexisDesign.text(this, "Build $versionCode", 12f, NexisDesign.mutedTextColor))
+                content.addView(identity, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(12) })
+
+                addSection(content, "APPLICATION")
+                addInfoRow(content, "Application ID", packageName)
+                addInfoRow(content, "Android version", android.os.Build.VERSION.RELEASE)
+                addInfoRow(content, "Android SDK", android.os.Build.VERSION.SDK_INT.toString())
             }
             "Developer" -> {
                 addPageHeading("Developer options", "Tools for testing and presenting nexis")
@@ -1545,6 +1574,17 @@ class SettingsActivity : Activity() {
         parent.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(8) })
+    }
+
+    private fun addInfoRow(parent: LinearLayout, label: String, value: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(12))
+        }
+        row.addView(NexisDesign.text(this, label, 12f, NexisDesign.mutedTextColor))
+        row.addView(NexisDesign.text(this, value, 14f, NexisDesign.textColor)
+            .apply { setPadding(0, dp(4), 0, 0) })
+        parent.addView(row)
     }
 
     private fun addPageHeading(title: String, description: String) {
