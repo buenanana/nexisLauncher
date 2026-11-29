@@ -137,12 +137,22 @@ class SettingsActivity : Activity() {
         categoryBar.removeAllViews()
         categories.forEach { category ->
             val selected = category == selectedCategory
-            val chip = TextView(this).apply {
-                text = category
-                textSize = 13f
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setTextColor(if (selected) NexisDesign.textColor else NexisDesign.mutedTextColor)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                val tint = if (selected) NexisDesign.textColor else NexisDesign.mutedTextColor
+                val icon = ImageView(this@SettingsActivity).apply {
+                    setImageResource(when (category) {
+                        "Customize" -> R.drawable.ic_pages
+                        "Hidden apps" -> R.drawable.ic_remove_app
+                        "Icons" -> R.drawable.ic_done
+                        else -> R.drawable.ic_info
+                    })
+                    imageTintList = android.content.res.ColorStateList.valueOf(tint)
+                }
+                addView(icon, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(6) })
+                addView(NexisDesign.text(this@SettingsActivity, category, 13f, tint, true))
                 background = NexisDesign.rounded(
                     this@SettingsActivity,
                     if (selected) NexisDesign.selectedColor else NexisDesign.surfaceColor,
@@ -1568,9 +1578,28 @@ class SettingsActivity : Activity() {
             isFocusable = true
             setOnClickListener { action() }
         }
-        row.addView(NexisDesign.text(this, title, 14f, NexisDesign.textColor, true))
-        row.addView(NexisDesign.text(this, subtitle, 12f, NexisDesign.mutedTextColor)
-            .apply { setPadding(0, dp(3), 0, 0) })
+        val rowContent = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val iconRes = when (title) {
+            "Home Screen", "Dock", "App Drawer", "Folders", "Gestures", "Status Bar & System" -> R.drawable.ic_pages
+            "Widgets" -> R.drawable.ic_widgets
+            "Search" -> R.drawable.ic_info
+            "App menu" -> R.drawable.ic_edit
+            "Theme" -> R.drawable.ic_done
+            "Animation" -> R.drawable.ic_add
+            else -> 0
+        }
+        if (iconRes != 0) {
+            val icon = ImageView(this).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(NexisDesign.accentColor)
+            }
+            rowContent.addView(icon, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
+        }
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(NexisDesign.text(this@SettingsActivity, title, 14f, NexisDesign.textColor, true))
+        labels.addView(NexisDesign.text(this@SettingsActivity, subtitle, 12f, NexisDesign.mutedTextColor).apply { setPadding(0, dp(3), 0, 0) })
+        rowContent.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(rowContent)
         parent.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(8) })
