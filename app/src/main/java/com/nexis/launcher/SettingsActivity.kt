@@ -242,24 +242,75 @@ class SettingsActivity : Activity() {
                 val packageInfo = packageManager.getPackageInfo(packageName, 0)
                 val versionName = packageInfo.versionName ?: "Unknown"
                 val versionCode = packageInfo.longVersionCode
-                val appName = getString(applicationInfo.labelRes.takeIf { it != 0 } ?: android.R.string.untitled)
+                val majorVersion = versionName.substringBefore(".").filter { it.isDigit() }.ifEmpty { "?" }
 
-                addPageHeading("About nexis", "A little more about your launcher")
-                val identity = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 20)
-                    setPadding(dp(18), dp(18), dp(18), dp(18))
+                val hero = android.widget.FrameLayout(this).apply {
+                    background = NexisDesign.rounded(this@SettingsActivity, Color.BLACK, 22)
+                    clipToOutline = true
                 }
-                identity.addView(NexisDesign.text(this, "nexis", 25f, NexisDesign.textColor, true))
-                identity.addView(NexisDesign.text(this, "A launcher shaped around you", 13f, NexisDesign.mutedTextColor)
-                    .apply { setPadding(0, dp(4), 0, dp(14)) })
-                identity.addView(NexisDesign.text(this, "Version", 12f, NexisDesign.mutedTextColor))
-                identity.addView(NexisDesign.text(this, versionName, 19f, NexisDesign.textColor, true)
-                    .apply { setPadding(0, dp(2), 0, dp(10)) })
-                identity.addView(NexisDesign.text(this, "Build $versionCode", 12f, NexisDesign.mutedTextColor))
-                content.addView(identity, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                val wallpaperImage = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    contentDescription = "Current device wallpaper"
+                    try {
+                        setImageDrawable(android.app.WallpaperManager.getInstance(this@SettingsActivity).drawable)
+                    } catch (_: Exception) {
+                        background = android.graphics.drawable.GradientDrawable(
+                            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(Color.rgb(45, 67, 94), Color.rgb(95, 77, 125), Color.rgb(35, 48, 66))
+                        )
+                    }
+                }
+                hero.addView(wallpaperImage, android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+
+                val scrim = View(this).apply {
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(0x00000000, 0xB8000000.toInt())
+                    )
+                }
+                hero.addView(scrim, android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+
+                val versionNumber = NexisDesign.text(
+                    this, majorVersion, 82f, Color.WHITE, true
+                ).apply {
+                    alpha = 0.92f
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                }
+                hero.addView(versionNumber, android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER_VERTICAL or Gravity.END
+                ).apply { marginEnd = dp(20) })
+
+                val heroLabels = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.BOTTOM
+                    setPadding(dp(18), dp(16), dp(18), dp(17))
+                }
+                heroLabels.addView(NexisDesign.text(
+                    this, "nexis Launcher", 21f, Color.WHITE, true
+                ))
+                heroLabels.addView(NexisDesign.text(
+                    this, "Version $versionName", 13f, Color.WHITE
+                ).apply {
+                    alpha = 0.9f
+                    setPadding(0, dp(3), 0, 0)
+                })
+                hero.addView(heroLabels, android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+
+                content.addView(hero, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(184)
                 ).apply { bottomMargin = dp(12) })
+
+                addSection(content, "VERSION")
+                addInfoRow(content, "Version", versionName)
+                addInfoRow(content, "Build", versionCode.toString())
 
                 addSection(content, "UPDATES")
                 addActionRow(content, "Check for updates", "See whether a newer version of nexis is available") {

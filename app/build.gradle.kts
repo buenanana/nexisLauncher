@@ -20,8 +20,8 @@ android {
         applicationId = "com.nexis.launcher"
         minSdk = 29
         targetSdk = 35
-        versionCode = 146
-        versionName = "3.5.0"
+        versionCode = 147
+        versionName = "3.5.1"
     }
 
     buildTypes {
