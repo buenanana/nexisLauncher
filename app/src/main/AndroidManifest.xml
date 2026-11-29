@@ -48,6 +48,11 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".SearchActivity"
+            android:exported="false"
+            android:label="Search"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="nexis Settings" />

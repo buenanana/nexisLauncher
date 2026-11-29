@@ -2988,6 +2988,9 @@ class MainActivity : Activity() {
 
         search = EditText(this).apply {
             hint = "Search applications..."
+            setOnClickListener {
+                if (text.isNullOrEmpty()) startActivity(Intent(this@MainActivity, SearchActivity::class.java))
+            }
             textSize = 14f
             setTextColor(textColor)
             setHintTextColor(mutedColor)
