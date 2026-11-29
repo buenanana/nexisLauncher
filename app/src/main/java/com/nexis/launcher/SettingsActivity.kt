@@ -261,6 +261,32 @@ class SettingsActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(12) })
 
+                addSection(content, "UPDATES")
+                addActionRow(content, "Check for updates", "See whether a newer version of nexis is available") {
+                    Toast.makeText(this, "Checking for updates...", Toast.LENGTH_SHORT).show()
+                    UpdateChecker.check(this) { result ->
+                        when (result) {
+                            is UpdateChecker.Result.UpdateAvailable -> {
+                                UpdateChecker.showUpdateDialog(this, result.release)
+                            }
+                            is UpdateChecker.Result.UpToDate -> {
+                                android.app.AlertDialog.Builder(this)
+                                    .setTitle("Up to date")
+                                    .setMessage("nexis Launcher " + result.installedVersion + " is the latest available version.")
+                                    .setPositiveButton("OK", null)
+                                    .show()
+                            }
+                            is UpdateChecker.Result.Failed -> {
+                                android.app.AlertDialog.Builder(this)
+                                    .setTitle("Update check failed")
+                                    .setMessage("Check your internet connection and try again.")
+                                    .setPositiveButton("OK", null)
+                                    .show()
+                            }
+                        }
+                    }
+                }
+
                 addSection(content, "CONNECT")
                 addActionRow(content, "Discord community", "Join the nexis community and share feedback") {
                     startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://discord.gg/d9UfgwzHvs")))

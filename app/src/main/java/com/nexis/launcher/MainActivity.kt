@@ -607,6 +607,7 @@ class MainActivity : Activity() {
             .start()
         updatePage()
         loadAppCatalogAsync()
+        UpdateChecker.checkAutomatically(this)
     }
 
     private fun createBlurredWallpaper(): Bitmap? {
