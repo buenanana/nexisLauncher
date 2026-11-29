@@ -144,9 +144,9 @@ class SettingsActivity : Activity() {
                 val tint = if (selected) NexisDesign.textColor else NexisDesign.mutedTextColor
                 val icon = ImageView(this@SettingsActivity).apply {
                     setImageResource(when (category) {
-                        "Customize" -> R.drawable.ic_pages
-                        "Hidden apps" -> R.drawable.ic_remove_app
-                        "Icons" -> R.drawable.ic_done
+                        "Customize" -> R.drawable.ic_home
+                        "Hidden apps" -> R.drawable.ic_visibility_off
+                        "Icons" -> R.drawable.ic_apps
                         else -> R.drawable.ic_info
                     })
                     imageTintList = android.content.res.ColorStateList.valueOf(tint)
@@ -1580,7 +1580,12 @@ class SettingsActivity : Activity() {
         }
         val rowContent = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val iconRes = when (title) {
-            "Home Screen", "Dock", "App Drawer", "Folders", "Gestures", "Status Bar & System" -> R.drawable.ic_pages
+            "Home Screen" -> R.drawable.ic_home
+            "Dock" -> R.drawable.ic_shelf_auto_hide
+            "App Drawer" -> R.drawable.ic_apps
+            "Folders" -> R.drawable.ic_folder_open
+            "Gestures" -> R.drawable.ic_gesture
+            "Status Bar & System" -> R.drawable.ic_computer
             "Widgets" -> R.drawable.ic_widgets
             "Search" -> R.drawable.ic_info
             "App menu" -> R.drawable.ic_edit
