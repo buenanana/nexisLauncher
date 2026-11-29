@@ -3520,8 +3520,22 @@ class MainActivity : Activity() {
                 isClickable = true
                 setOnClickListener { root.removeView(overlay); contextMenuOverlay = null; callback() }
             }
-            row.addView(NexisDesign.text(this, glyph, 19f, NexisDesign.accentColor, true),
-                LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT))
+            val actionIcon = ImageView(this).apply {
+                setImageResource(
+                    when (key) {
+                        "app_info" -> R.drawable.ic_info
+                        "edit" -> R.drawable.ic_edit
+                        "add_home" -> R.drawable.ic_add_home
+                        else -> R.drawable.ic_remove_app
+                    }
+                )
+                imageTintList = android.content.res.ColorStateList.valueOf(NexisDesign.accentColor)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = label
+            }
+            row.addView(actionIcon, LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                rightMargin = dp(8)
+            })
             row.addView(NexisDesign.text(this, label, 13f, textColor, true))
             card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { bottomMargin=dp(5) })
         }
