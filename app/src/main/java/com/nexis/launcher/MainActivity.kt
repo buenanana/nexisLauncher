@@ -2660,15 +2660,15 @@ class MainActivity : Activity() {
                     background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall)
                 }
                 header.addView(moveHandle, LinearLayout.LayoutParams(0, dp(38), 1f))
-                val remove = TextView(this).apply {
-                    text = "×"
-                    textSize = 23f
-                    typeface = Typeface.DEFAULT_BOLD
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
+                val remove = ImageView(this).apply {
+                    setImageResource(R.drawable.ic_remove_app)
+                    imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                     background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.dangerColor, NexisDesign.radiusSmall, Color.argb(70, 255, 255, 255))
+                    setPadding(dp(9), dp(8), dp(9), dp(8))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
                     isClickable = true
-                    contentDescription = "Widget options"
+                    isFocusable = true
+                    contentDescription = "Remove widget"
                     setOnClickListener { showWidgetOptions(widgetId) }
                 }
                 header.addView(remove, LinearLayout.LayoutParams(dp(40), dp(38)))
@@ -3429,10 +3429,11 @@ class MainActivity : Activity() {
 
     private fun attachAppPressHandling(view: View, info: ResolveInfo, fromHome: Boolean) {
         val handler = Handler(Looper.getMainLooper())
-        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop * 1.5f
         var downX = 0f
         var downY = 0f
         var longPressHandled = false
+        var menuOpened = false
         var dragging = false
         var longPressTask: Runnable? = null
 
@@ -3443,38 +3444,45 @@ class MainActivity : Activity() {
                     downX = event.rawX
                     downY = event.rawY
                     longPressHandled = false
+                    menuOpened = false
                     dragging = false
                     longPressTask?.let(handler::removeCallbacks)
                     val task = Runnable {
                         if (!touched.isAttachedToWindow || dragging) return@Runnable
                         longPressHandled = true
                         if (!(fromHome && editPanelOpen)) {
+                            menuOpened = true
                             showAppContextMenu(touched, info, fromHome)
                         }
                     }
                     longPressTask = task
-                    handler.postDelayed(task, ViewConfiguration.getLongPressTimeout().toLong())
+                    handler.postDelayed(task, ViewConfiguration.getLongPressTimeout().toLong() + 250L)
+                    false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - downX
-                    val dy = event.rawY - downY
-                    if (!dragging && kotlin.math.hypot(dx.toDouble(), dy.toDouble()) > touchSlop) {
-                        longPressTask?.let(handler::removeCallbacks)
-                        dragging = true
-                        val packageName = info.activityInfo.packageName
-                        val clipLabel = if (fromHome) "nexis-shortcut" else "nexis-drawer-app"
-                        val clip = ClipData.newPlainText(clipLabel, packageName)
-                        touched.startDragAndDrop(clip, View.DragShadowBuilder(touched), packageName, 0)
+                    if (menuOpened || longPressHandled) {
                         true
-                    } else dragging
+                    } else {
+                        val dx = event.rawX - downX
+                        val dy = event.rawY - downY
+                        if (!dragging && kotlin.math.hypot(dx.toDouble(), dy.toDouble()) > touchSlop) {
+                            longPressTask?.let(handler::removeCallbacks)
+                            dragging = true
+                            val packageName = info.activityInfo.packageName
+                            val clipLabel = if (fromHome) "nexis-shortcut" else "nexis-drawer-app"
+                            val clip = ClipData.newPlainText(clipLabel, packageName)
+                            touched.startDragAndDrop(clip, View.DragShadowBuilder(touched), packageName, 0)
+                            true
+                        } else dragging
+                    }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     touched.parent?.requestDisallowInterceptTouchEvent(false)
                     longPressTask?.let(handler::removeCallbacks)
                     longPressTask = null
-                    dragging
+                    dragging || menuOpened || longPressHandled
                 }
-                else -> dragging
+                else -> dragging || menuOpened
             }
         }
     }
