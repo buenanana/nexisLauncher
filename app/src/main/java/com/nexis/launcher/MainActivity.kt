@@ -3439,6 +3439,7 @@ class MainActivity : Activity() {
         view.setOnTouchListener { touched, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    touched.parent?.requestDisallowInterceptTouchEvent(true)
                     downX = event.rawX
                     downY = event.rawY
                     longPressHandled = false
@@ -3468,6 +3469,7 @@ class MainActivity : Activity() {
                     } else dragging
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    touched.parent?.requestDisallowInterceptTouchEvent(false)
                     longPressTask?.let(handler::removeCallbacks)
                     longPressTask = null
                     dragging
