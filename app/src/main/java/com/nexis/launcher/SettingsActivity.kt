@@ -261,6 +261,14 @@ class SettingsActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(12) })
 
+                addSection(content, "CONNECT")
+                addActionRow(content, "Discord community", "Join the nexis community and share feedback") {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://discord.gg/d9UfgwzHvs")))
+                }
+                addActionRow(content, "GitHub repository", "View nexis Launcher source, releases, and issue tracker") {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/buenanana/nexisLauncher")))
+                }
+
                 addSection(content, "PRESENTATION")
                 addSwitch(content, "Demo Mode", settings.isDemoModeEnabled()) { enabled ->
                     settings.setDemoModeEnabled(enabled)
