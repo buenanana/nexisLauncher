@@ -1660,27 +1660,6 @@ class SettingsActivity : Activity() {
         showChevron: Boolean = false,
         action: () -> Unit
     ) {
-        val group = (parent.getChildAt(parent.childCount - 1) as? LinearLayout)
-            ?.takeIf { it.tag == "nexis_action_row_group" } ?: LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                tag = "nexis_action_row_group"
-                background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 16)
-                clipToOutline = true
-                parent.addView(this, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(10) })
-            }
-
-        if (group.childCount > 0) {
-            val separator = View(this).apply { setBackgroundColor(NexisDesign.dividerColor) }
-            group.addView(separator, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
-            ).apply {
-                marginStart = dp(14)
-                marginEnd = dp(14)
-            })
-        }
-
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1724,9 +1703,7 @@ class SettingsActivity : Activity() {
                 this@SettingsActivity, "›", 23f, NexisDesign.mutedTextColor
             ).apply { gravity = Gravity.CENTER })
         }
-        group.addView(row, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        addGroupedItem(parent, row)
     }
 
     private fun addChoiceSetting(
@@ -1739,7 +1716,6 @@ class SettingsActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 14)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             isClickable = true
             isFocusable = true
@@ -1765,20 +1741,18 @@ class SettingsActivity : Activity() {
             dialog.setOnShowListener { NexisDesign.styleDialog(this, dialog) }
             dialog.show()
         }
-        parent.addView(row, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) })
+        addGroupedItem(parent, row)
     }
 
     private fun addInfoRow(parent: LinearLayout, label: String, value: String) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, dp(12))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         row.addView(NexisDesign.text(this, label, 12f, NexisDesign.mutedTextColor))
         row.addView(NexisDesign.text(this, value, 14f, NexisDesign.textColor)
             .apply { setPadding(0, dp(4), 0, 0) })
-        parent.addView(row)
+        addGroupedItem(parent, row)
     }
 
     private fun addPageHeading(title: String, description: String) {
@@ -1813,9 +1787,34 @@ class SettingsActivity : Activity() {
             setPadding(0, dp(18), 0, dp(8))
         }
         parent.addView(heading)
-        val divider = View(this).apply { setBackgroundColor(NexisDesign.dividerColor) }
-        parent.addView(divider, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+    }
+
+    private fun settingsGroup(parent: LinearLayout): LinearLayout {
+        return (parent.getChildAt(parent.childCount - 1) as? LinearLayout)
+            ?.takeIf { it.tag == "nexis_settings_group" } ?: LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                tag = "nexis_settings_group"
+                background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 16)
+                clipToOutline = true
+                parent.addView(this, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) })
+            }
+    }
+
+    private fun addGroupedItem(parent: LinearLayout, item: View) {
+        val group = settingsGroup(parent)
+        if (group.childCount > 0) {
+            val separator = View(this).apply { setBackgroundColor(NexisDesign.dividerColor) }
+            group.addView(separator, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+            ).apply {
+                marginStart = dp(14)
+                marginEnd = dp(14)
+            })
+        }
+        group.addView(item, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
     }
 
@@ -1830,7 +1829,7 @@ class SettingsActivity : Activity() {
     ): SeekBar {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, dp(12))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         val valueLabel = NexisDesign.text(this, "", 14f, NexisDesign.textColor)
         val safeStep = step.coerceAtLeast(1)
@@ -1856,7 +1855,7 @@ class SettingsActivity : Activity() {
 
         container.addView(valueLabel)
         container.addView(slider)
-        parent.addView(container)
+        addGroupedItem(parent, container)
         return slider
     }
 
@@ -1866,6 +1865,11 @@ class SettingsActivity : Activity() {
         initialValue: Boolean,
         onChanged: (Boolean) -> Unit
     ): Switch {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(7), dp(14), dp(7))
+        }
         val toggle = Switch(this).apply {
             text = label
             textSize = 14f
@@ -1873,8 +1877,10 @@ class SettingsActivity : Activity() {
             isChecked = initialValue
             setOnCheckedChangeListener { _, checked -> onChanged(checked) }
         }
-        toggle.setPadding(0, dp(10), 0, dp(10))
-        parent.addView(toggle)
+        row.addView(toggle, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        addGroupedItem(parent, row)
         return toggle
     }
 
@@ -1897,7 +1903,7 @@ class SettingsActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(5), 0, dp(5))
+                setPadding(dp(14), dp(7), dp(14), dp(7))
             }
             val icon = ImageView(this).apply {
                 setImageDrawable(info.loadIcon(packageManager))
@@ -1919,7 +1925,7 @@ class SettingsActivity : Activity() {
                 }
             }
             row.addView(hideToggle)
-            parent.addView(row)
+            addGroupedItem(parent, row)
         }
     }
 }
