@@ -3423,7 +3423,6 @@ class MainActivity : Activity() {
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                        topDragZone.visibility = View.GONE
                         drawer.visibility = View.GONE
                         true
                     }
