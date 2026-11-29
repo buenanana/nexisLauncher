@@ -15,7 +15,12 @@ A customizable Android launcher built around customization, flexibility, and a m
 - ...and more customization settings!
 
 ## Screenshots
-...
+<p align="center">
+  <img src="screenshots/home-screen.jpg" width="24%">
+  <img src="screenshots/home-screen-editor.jpg" width="24%">
+  <img src="screenshots/drawer.jpg" width="24%">
+  <img src="screenshots/settings.jpg" width="24%">
+</p>
 
 ## Download
 **Latest Version:** 3.4.19 (beta)
