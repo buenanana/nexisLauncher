@@ -3188,13 +3188,13 @@ class MainActivity : Activity() {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
                         horizontalStartX = event.x
-                        horizontalStartY = event.y
+                        horizontalStartY = event.rawY
                         horizontalStartScrollX = scrollX
                         horizontalCloseTracking = false
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = event.x - horizontalStartX
-                        val dy = event.y - horizontalStartY
+                        val dy = event.rawY - horizontalStartY
                         if (dy > gestureSlop && abs(dy) > abs(dx) * 1.2f) {
                             horizontalCloseTracking = true
                             return true
@@ -3206,7 +3206,7 @@ class MainActivity : Activity() {
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 when (event.action) {
                     MotionEvent.ACTION_MOVE -> if (horizontalCloseTracking) {
-                        val distance = (event.y - horizontalStartY).coerceAtLeast(0f)
+                        val distance = (event.rawY - horizontalStartY).coerceAtLeast(0f)
                         val h = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                         drawer.translationY = distance.coerceAtMost(h)
                         drawer.alpha = 1f - (drawer.translationY / h) * 0.18f
@@ -3214,7 +3214,7 @@ class MainActivity : Activity() {
                     }
                     MotionEvent.ACTION_UP -> {
                         if (horizontalCloseTracking) {
-                            val distance = (event.y - horizontalStartY).coerceAtLeast(0f)
+                            val distance = (event.rawY - horizontalStartY).coerceAtLeast(0f)
                             val h = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                             val threshold = h * drawerGestureThreshold(settings.getDrawerCloseSensitivity())
                             settleDrawer(distance < threshold)
@@ -3263,12 +3263,12 @@ class MainActivity : Activity() {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
                         scrollStartX = event.x
-                        scrollStartY = event.y
+                        scrollStartY = event.rawY
                         listCloseTracking = false
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = event.x - scrollStartX
-                        val dy = event.y - scrollStartY
+                        val dy = event.rawY - scrollStartY
                         if (scrollY <= 0 && dy > gestureSlop && abs(dy) > abs(dx) * 1.2f) {
                             listCloseTracking = true
                             return true
@@ -3280,14 +3280,14 @@ class MainActivity : Activity() {
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 when (event.action) {
                     MotionEvent.ACTION_MOVE -> if (listCloseTracking) {
-                        val distance = (event.y - scrollStartY).coerceAtLeast(0f)
+                        val distance = (event.rawY - scrollStartY).coerceAtLeast(0f)
                         val h = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                         drawer.translationY = distance.coerceAtMost(h)
                         drawer.alpha = 1f - (drawer.translationY / h) * 0.18f
                         return true
                     }
                     MotionEvent.ACTION_UP -> if (listCloseTracking) {
-                        val distance = (event.y - scrollStartY).coerceAtLeast(0f)
+                        val distance = (event.rawY - scrollStartY).coerceAtLeast(0f)
                         val h = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                         val threshold = h * drawerGestureThreshold(settings.getDrawerCloseSensitivity())
                         settleDrawer(distance < threshold)
