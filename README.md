@@ -2,6 +2,7 @@
 *"different by design."*
 
 A customizable Android launcher built around customization, flexibility, and a modern user experience.
+[Join the Discord!](https://discord.gg/d9UfgwzHvs)
 
 ## Features
 - Customizable home screen
