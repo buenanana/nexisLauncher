@@ -3728,6 +3728,7 @@ class MainActivity : Activity() {
                         "app_info" -> R.drawable.ic_info
                         "edit" -> R.drawable.ic_edit
                         "add_home" -> R.drawable.ic_add_home
+                        "uninstall" -> R.drawable.ic_block
                         else -> R.drawable.ic_remove_app
                     }
                 )
