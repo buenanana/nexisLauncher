@@ -26,7 +26,7 @@ class SettingsActivity : Activity() {
     private var categoryMotionDirection = 1f
 
     private val customizationPages = setOf(
-        "Home", "Dock", "App drawer", "Folders", "Theme", "Animation", "System"
+        "Home", "Dock", "App drawer", "Folders", "Theme", "Animation", "System", "Gestures"
     )
 
     private val categories = listOf(
@@ -207,6 +207,10 @@ class SettingsActivity : Activity() {
                     showCategory("Search")
                 }
                 addSection(content, "SYSTEM")
+                addActionRow(content, "Gestures", "Choose what happens when you swipe or double-tap the home screen") {
+                    activePage = "Gestures"
+                    showCategory("Gestures")
+                }
                 addActionRow(content, "Status Bar & System", "Customize status bar icons and immersive display behavior") {
                     activePage = "System"
                     showCategory("System")
@@ -311,6 +315,26 @@ class SettingsActivity : Activity() {
                     "Higher sensitivity lets you switch home pages with a shorter swipe.",
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
+            }
+            "Gestures" -> {
+                addPageHeading("Gestures", "Choose quick actions for the home screen")
+                val actions = listOf("None", "Open app drawer", "Open immersive search", "Open settings")
+                addSection(content, "SWIPE GESTURES")
+                addChoiceSetting(content, "Swipe up", actions, settings.getSwipeUpAction()) {
+                    settings.setSwipeUpAction(it)
+                }
+                addChoiceSetting(content, "Swipe down", actions, settings.getSwipeDownAction()) {
+                    settings.setSwipeDownAction(it)
+                }
+                addSection(content, "TAP GESTURES")
+                addChoiceSetting(content, "Double-tap", actions, settings.getDoubleTapAction()) {
+                    settings.setDoubleTapAction(it)
+                }
+                content.addView(NexisDesign.text(
+                    this,
+                    "Gestures are detected on the home screen. Swipe up defaults to the app drawer, swipe down defaults to immersive search, and double-tap is off by default.",
+                    12f, NexisDesign.mutedTextColor
+                ).apply { setPadding(0, dp(6), 0, dp(10)) })
             }
             "Dock" -> {
                 addPageHeading("Dock", "Arrange and customize your favorite app shortcuts")

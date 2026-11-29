@@ -609,6 +609,14 @@ class LauncherSettings(context: Context) {
     fun getDrawerPageSensitivity(): Int = preferences.getInt("drawer_page_sensitivity", 50).coerceIn(1, 100)
     fun setDrawerPageSensitivity(value: Int) { preferences.edit().putInt("drawer_page_sensitivity", value.coerceIn(1, 100)).apply() }
 
+    // Home screen gestures
+    fun getSwipeUpAction(): Int = preferences.getInt("gesture_swipe_up", 1).coerceIn(0, 3)
+    fun setSwipeUpAction(value: Int) { preferences.edit().putInt("gesture_swipe_up", value.coerceIn(0, 3)).apply() }
+    fun getSwipeDownAction(): Int = preferences.getInt("gesture_swipe_down", 2).coerceIn(0, 3)
+    fun setSwipeDownAction(value: Int) { preferences.edit().putInt("gesture_swipe_down", value.coerceIn(0, 3)).apply() }
+    fun getDoubleTapAction(): Int = preferences.getInt("gesture_double_tap", 0).coerceIn(0, 3)
+    fun setDoubleTapAction(value: Int) { preferences.edit().putInt("gesture_double_tap", value.coerceIn(0, 3)).apply() }
+
     // App Drawer Studio
     fun getDrawerLayout(): Int = preferences.getInt("drawer_layout", 0).coerceIn(0, 1)
     fun setDrawerLayout(value: Int) { preferences.edit().putInt("drawer_layout", value.coerceIn(0, 1)).apply() }

@@ -786,7 +786,9 @@ class MainActivity : Activity() {
 
         pageContainer = HomeSwipeLayout(this) { direction ->
             when (direction) {
-                "up" -> showDrawer()
+                "up" -> performHomeGesture(settings.getSwipeUpAction())
+                "down" -> performHomeGesture(settings.getSwipeDownAction())
+                "double" -> performHomeGesture(settings.getDoubleTapAction())
                 "left" -> changePage(1)
                 "right" -> changePage(-1)
             }
@@ -3528,6 +3530,14 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun performHomeGesture(action: Int) {
+        when (action) {
+            1 -> showDrawer()
+            2 -> startActivity(Intent(this, SearchActivity::class.java))
+            3 -> openSettings()
+        }
+    }
+
     // HOME SCREEN SWIPE DETECTION
 
     private inner class HomeSwipeLayout(
@@ -3539,6 +3549,10 @@ class MainActivity : Activity() {
         private var startY = 0f
         private var tracking = false
         private var drawerTracking = false
+        private var downGestureTracking = false
+        private var lastTapTime = 0L
+        private var lastTapX = 0f
+        private var lastTapY = 0f
 
         private val touchSlop =
             ViewConfiguration.get(context).scaledTouchSlop
@@ -3574,14 +3588,33 @@ class MainActivity : Activity() {
 
                         if (
                             (horizontal && abs(dx) > touchSlop) ||
-                            (vertical && dy < -touchSlop)
+                            (vertical && dy < -touchSlop) ||
+                            (vertical && dy > touchSlop)
                         ) {
                             return true
                         }
                     }
                 }
 
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.x - startX
+                    val dy = event.y - startY
+                    if (tracking && abs(dx) < touchSlop && abs(dy) < touchSlop) {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val closeToLast = kotlin.math.hypot((event.x - lastTapX).toDouble(), (event.y - lastTapY).toDouble()) < dp(48)
+                        if (now - lastTapTime in 1..320 && closeToLast) {
+                            onSwipe("double")
+                            lastTapTime = 0L
+                        } else {
+                            lastTapTime = now
+                            lastTapX = event.x
+                            lastTapY = event.y
+                        }
+                    }
+                    tracking = false
+                    homeDrawerGestureIntent = false
+                }
+                MotionEvent.ACTION_CANCEL -> {
                     tracking = false
                     homeDrawerGestureIntent = false
                 }
@@ -3598,13 +3631,16 @@ class MainActivity : Activity() {
                     startY = event.y
                     tracking = true
                     drawerTracking = false
+                    downGestureTracking = false
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (tracking) {
                         val dx = event.x - startX
                         val dy = event.y - startY
-                        if (dy < -touchSlop && abs(dy) > abs(dx) * 1.2f) {
+                        if (dy > touchSlop && abs(dy) > abs(dx) * 1.2f) {
+                            downGestureTracking = true
+                        } else if (dy < -touchSlop && abs(dy) > abs(dx) * 1.2f) {
                             if (!drawerTracking) {
                                 drawerTracking = true
                                 prepareDrawerForDrag()
@@ -3618,10 +3654,16 @@ class MainActivity : Activity() {
                     if (tracking) {
                         val dx = event.x - startX
                         val dy = event.y - startY
-                        if (drawerTracking) {
+                        if (downGestureTracking && dy > dp(35) && abs(dy) > abs(dx) * 1.2f) {
+                            onSwipe("down")
+                        } else if (drawerTracking) {
                             val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                             val progress = -dy / height
-                            settleDrawer(progress >= drawerGestureThreshold(settings.getDrawerOpenSensitivity()))
+                            if (progress >= drawerGestureThreshold(settings.getDrawerOpenSensitivity())) {
+                                onSwipe("up")
+                            } else {
+                                settleDrawer(false)
+                            }
                         } else if (abs(dx) > homePageSwipeThreshold() && abs(dx) > abs(dy) * 1.2f) {
                             onSwipe(if (dx < 0) "left" else "right")
                         } else if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
@@ -3630,6 +3672,7 @@ class MainActivity : Activity() {
                     }
                     tracking = false
                     drawerTracking = false
+                    downGestureTracking = false
                     homeDrawerGestureIntent = false
                     return true
                 }
