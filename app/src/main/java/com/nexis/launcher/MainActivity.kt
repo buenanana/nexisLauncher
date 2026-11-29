@@ -3953,7 +3953,10 @@ class MainActivity : Activity() {
                         val dy = event.y - startY
                         if (dy > touchSlop && abs(dy) > abs(dx) * 1.2f) {
                             downGestureTracking = true
-                        } else if (dy < -touchSlop && abs(dy) > abs(dx) * 1.2f) {
+                        } else if (
+                            settings.getSwipeUpAction() == 1 &&
+                            dy < -touchSlop && abs(dy) > abs(dx) * 1.2f
+                        ) {
                             if (!drawerTracking) {
                                 drawerTracking = true
                                 prepareDrawerForDrag()
@@ -3973,7 +3976,9 @@ class MainActivity : Activity() {
                             val height = (root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
                             val progress = -dy / height
                             if (progress >= drawerGestureThreshold(settings.getDrawerOpenSensitivity())) {
-                                onSwipe("up")
+                                // Finish from the current drag position instead of routing through
+                                // showDrawer(), which resets the drawer to the bottom of the screen.
+                                settleDrawer(true)
                             } else {
                                 settleDrawer(false)
                             }
