@@ -64,6 +64,7 @@ class MainActivity : Activity() {
     private var appPresentationReady = false
     private var drawerAppsBuilt = false
     private var dockView: FrameLayout? = null
+    private var drawerDragZone: TextView? = null
 
     private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
@@ -1443,10 +1444,25 @@ class MainActivity : Activity() {
                         val draggedPackage = event.clipData
                             .getItemAt(0).text?.toString().orEmpty()
                         val source = slots.indexOf(draggedPackage)
-                        if (source < 0 && draggedPackage.isNotBlank() && !draggedPackage.startsWith("folder:") &&
-                            apps.any { it.activityInfo.packageName == draggedPackage } && slots[index].isBlank()
+                        if (source < 0 && draggedPackage.isNotBlank() &&
+                            !draggedPackage.startsWith("folder:") &&
+                            apps.any { it.activityInfo.packageName == draggedPackage }
                         ) {
-                            slots[index] = draggedPackage
+                            val destinationPackage = slots[index]
+                            when {
+                                destinationPackage.isBlank() -> {
+                                    slots[index] = draggedPackage
+                                }
+                                destinationPackage.startsWith("folder:") -> {
+                                    settings.addToFolder(destinationPackage.substringAfter(":"), draggedPackage)
+                                }
+                                destinationPackage != draggedPackage -> {
+                                    val folderId = settings.createFolder(
+                                        currentPage, draggedPackage, destinationPackage
+                                    )
+                                    if (folderId != null) slots[index] = "folder:$folderId"
+                                }
+                            }
                             settings.setHomeShortcutGrid(currentPage, slots, 64)
                             updatePage()
                         } else if (source >= 0 && source != index) {
@@ -3410,43 +3426,32 @@ class MainActivity : Activity() {
                     android.view.DragEvent.ACTION_DRAG_STARTED ->
                         event.clipDescription?.label == "nexis-drawer-app"
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
-                        // Hand the still-active system drag to the home screen immediately.
-                        // An animated close leaves the drawer covering the underlying drop targets.
+                        // Move the drawer out of the pointer's way while keeping it attached.
+                        // This allows the underlying home cells and dock to become drop targets.
                         drawer.animate().cancel()
                         drawerOpen = false
-                        // Keep the drawer attached until ACTION_DRAG_ENDED so Android can
-                        // finish dispatching this drag to the home screen and dock targets.
-                        drawer.visibility = View.INVISIBLE
-                        drawer.translationY = 0f
+                        drawer.translationY = (root.height.takeIf { it > 0 }
+                            ?: resources.displayMetrics.heightPixels).toFloat()
                         drawer.alpha = 1f
                         drawer.setLayerType(View.LAYER_TYPE_NONE, null)
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_ENDED -> {
                         drawer.visibility = View.GONE
+                        drawer.translationY = 0f
+                        drawer.alpha = 1f
                         true
                     }
                     else -> true
                 }
             }
         }
+        drawerDragZone = topDragZone
         drawer.addView(topDragZone, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(52), Gravity.TOP
         ).apply { leftMargin = dp(18); rightMargin = dp(18); topMargin = dp(8) })
-        drawer.setOnDragListener { _, event ->
-            when (event.action) {
-                android.view.DragEvent.ACTION_DRAG_STARTED -> {
-                    val accepts = event.clipDescription?.label == "nexis-drawer-app"
-                    topDragZone.visibility = if (accepts) View.VISIBLE else View.GONE
-                    accepts
-                }
-                android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                    topDragZone.visibility = View.GONE
-                    true
-                }
-                else -> true
-            }
-        }
+        // The full-screen drawer intentionally has no drag listener. It must not
+        // capture drags that have moved over the home screen behind it.
 
     }
 
@@ -3669,7 +3674,11 @@ class MainActivity : Activity() {
                                 dragging = true
                                 val packageName = info.activityInfo.packageName
                                 val clip = ClipData.newPlainText("nexis-drawer-app", packageName)
-                                touched.startDragAndDrop(clip, View.DragShadowBuilder(touched), packageName, 0)
+                                drawerDragZone?.visibility = View.VISIBLE
+                                val started = touched.startDragAndDrop(
+                                    clip, View.DragShadowBuilder(touched), packageName, 0
+                                )
+                                if (!started) drawerDragZone?.visibility = View.GONE
                                 true
                             } else dragging || longPressHandled
                         }
@@ -3708,7 +3717,11 @@ class MainActivity : Activity() {
         val appIconView = createAppIcon(info)
         appIconView.setOnLongClickListener {
             val clip = ClipData.newPlainText("nexis-drawer-app", packageName)
-            appIconView.startDragAndDrop(clip, View.DragShadowBuilder(appIconView), packageName, 0)
+            drawerDragZone?.visibility = View.VISIBLE
+            val started = appIconView.startDragAndDrop(
+                clip, View.DragShadowBuilder(appIconView), packageName, 0
+            )
+            if (!started) drawerDragZone?.visibility = View.GONE
             root.removeView(overlay); contextMenuOverlay = null
             true
         }
