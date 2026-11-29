@@ -2988,8 +2988,14 @@ class MainActivity : Activity() {
 
         search = EditText(this).apply {
             hint = "Search applications..."
+            // The drawer search field is an entry point to the dedicated immersive search.
+            // Keep it out of text-edit mode so the first tap reliably opens SearchActivity.
+            isFocusable = false
+            isFocusableInTouchMode = false
+            isCursorVisible = false
+            isLongClickable = false
             setOnClickListener {
-                if (text.isNullOrEmpty()) startActivity(Intent(this@MainActivity, SearchActivity::class.java))
+                startActivity(Intent(this@MainActivity, SearchActivity::class.java))
             }
             textSize = 14f
             setTextColor(textColor)
