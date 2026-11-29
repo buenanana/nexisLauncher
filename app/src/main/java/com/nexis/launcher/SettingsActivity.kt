@@ -26,7 +26,7 @@ class SettingsActivity : Activity() {
     private var categoryMotionDirection = 1f
 
     private val customizationPages = setOf(
-        "Home", "Dock", "App drawer", "Folders", "Theme", "Animation", "System", "Gestures"
+        "Home", "Dock", "App drawer", "Folders", "Theme", "Animation", "System", "Gestures", "App menu"
     )
 
     private val categories = listOf(
@@ -206,6 +206,10 @@ class SettingsActivity : Activity() {
                     activePage = "Search"
                     showCategory("Search")
                 }
+                addActionRow(content, "App menu", "Choose which actions appear when you long-press an app") {
+                    activePage = "App menu"
+                    showCategory("App menu")
+                }
                 addSection(content, "SYSTEM")
                 addActionRow(content, "Gestures", "Choose what happens when you swipe or double-tap the home screen") {
                     activePage = "Gestures"
@@ -315,6 +319,23 @@ class SettingsActivity : Activity() {
                     "Higher sensitivity lets you switch home pages with a shorter swipe.",
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
+            }
+            "App menu" -> {
+                addPageHeading("App menu", "Choose which actions appear when you long-press an app")
+                addSection(content, "SHARED ACTIONS")
+                listOf("uninstall" to "Uninstall", "app_info" to "App info", "edit" to "Edit").forEach { (key, label) ->
+                    addSwitch(content, label, settings.isContextActionVisible(key)) {
+                        settings.setContextActionVisible(key, it)
+                    }
+                }
+                addSection(content, "HOME SCREEN")
+                addSwitch(content, "Remove", settings.isContextActionVisible("remove")) {
+                    settings.setContextActionVisible("remove", it)
+                }
+                addSection(content, "APP DRAWER")
+                addSwitch(content, "Add to home", settings.isContextActionVisible("add_home")) {
+                    settings.setContextActionVisible("add_home", it)
+                }
             }
             "Gestures" -> {
                 addPageHeading("Gestures", "Choose quick actions for the home screen")

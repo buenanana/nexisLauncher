@@ -116,6 +116,9 @@ class MainActivity : Activity() {
         get() = settings.getPageCount()
 
     private var drawerOpen = false
+    private var contextMenuOverlay: FrameLayout? = null
+    private var pendingCustomIconPackage: String? = null
+    private val customIconRequest = 4301
     private var editPanelOpen = false
     private var navigatingPage = false
     private var refreshOnResume = false
@@ -126,12 +129,21 @@ class MainActivity : Activity() {
 
     private var apps: List<ResolveInfo> = emptyList()
 
-    private fun appLabel(info: ResolveInfo): String =
-        appPresentation[info.activityInfo.packageName]?.label
-            ?: info.loadLabel(packageManager).toString()
+    private fun appLabel(info: ResolveInfo): String {
+        val packageName = info.activityInfo.packageName
+        val custom = settings.getCustomAppLabel(packageName)
+        if (custom.isNotBlank()) return custom
+        return appPresentation[packageName]?.label ?: info.loadLabel(packageManager).toString()
+    }
 
     private fun appIcon(info: ResolveInfo): Drawable {
-        val icon = iconPackManager.getIcon(info)
+        val customUri = settings.getCustomAppIcon(info.activityInfo.packageName)
+        val customIcon = if (customUri.isNotBlank()) try {
+            contentResolver.openInputStream(android.net.Uri.parse(customUri))?.use {
+                Drawable.createFromStream(it, null)
+            }
+        } catch (_: Exception) { null } else null
+        val icon = customIcon ?: iconPackManager.getIcon(info)
             ?: appPresentation[info.activityInfo.packageName]?.iconState
                 ?.newDrawable(resources)?.mutate()
             ?: info.loadIcon(packageManager)
@@ -1280,13 +1292,8 @@ class MainActivity : Activity() {
                             }
                         }
                         setOnLongClickListener {
-                            val clip = ClipData.newPlainText("nexis-shortcut", packageName)
-                            startDragAndDrop(
-                                clip,
-                                View.DragShadowBuilder(this),
-                                packageName,
-                                0
-                            )
+                            showAppContextMenu(this, info, true)
+                            true
                         }
                     }
 
@@ -1440,7 +1447,13 @@ class MainActivity : Activity() {
                         val draggedPackage = event.clipData
                             .getItemAt(0).text?.toString().orEmpty()
                         val source = slots.indexOf(draggedPackage)
-                        if (source >= 0 && source != index) {
+                        if (source < 0 && draggedPackage.isNotBlank() && !draggedPackage.startsWith("folder:") &&
+                            apps.any { it.activityInfo.packageName == draggedPackage } && slots[index].isBlank()
+                        ) {
+                            slots[index] = draggedPackage
+                            settings.setHomeShortcutGrid(currentPage, slots, 64)
+                            updatePage()
+                        } else if (source >= 0 && source != index) {
                             val destinationPackage = slots[index]
                             when {
                                 destinationPackage.isBlank() -> {
@@ -2468,6 +2481,19 @@ class MainActivity : Activity() {
                     pendingWidgetId = -1
                 }
             }
+            customIconRequest -> {
+                val targetPackage = pendingCustomIconPackage
+                val uri = data?.data
+                if (resultCode == RESULT_OK && targetPackage != null && uri != null) {
+                    try {
+                        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } catch (_: Exception) {}
+                    settings.setCustomAppIcon(targetPackage, uri.toString())
+                    updatePage()
+                    if (drawerOpen) showApps(if (::search.isInitialized) search.text.toString() else "")
+                }
+                pendingCustomIconPackage = null
+            }
         }
     }
 
@@ -3349,81 +3375,9 @@ class MainActivity : Activity() {
                     launchApp(info)
                 }
 
-                // Long-press opens the app actions menu.
+                // Long-press opens the custom contextual surface.
                 setOnLongClickListener {
-                    val appName = appLabel(info)
-                    val appPackage = info.activityInfo.packageName
-                    val onCurrentPage = settings.getHomeShortcutGrid(currentPage, 64)
-                        .contains(appPackage)
-                    val actions = mutableListOf(
-                        "Add to home screen",
-                        "App info",
-                        "Uninstall",
-                        "Hide from app drawer"
-                    )
-                    if (onCurrentPage) actions.add("Remove from this page")
-
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle(appName)
-                        .setItems(actions.toTypedArray()) { _, choice ->
-                            when (actions[choice]) {
-                                "Add to home screen" -> {
-                                    if (settings.addHomeShortcut(currentPage, appPackage)) {
-                                        updatePage()
-                                        Toast.makeText(
-                                            this@MainActivity,
-                                            "Added to home screen",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    } else {
-                                        Toast.makeText(
-                                            this@MainActivity,
-                                            "This app is already on this page",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                                "App info" -> {
-                                    try {
-                                        startActivity(Intent(
-                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                            android.net.Uri.parse("package:$appPackage")
-                                        ))
-                                    } catch (_: Exception) {
-                                        Toast.makeText(
-                                            this@MainActivity,
-                                            "Unable to open app info",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                                "Uninstall" -> {
-                                    try {
-                                        startActivity(Intent(
-                                            Intent.ACTION_UNINSTALL_PACKAGE,
-                                            android.net.Uri.parse("package:$appPackage")
-                                        ))
-                                    } catch (_: Exception) {
-                                        Toast.makeText(
-                                            this@MainActivity,
-                                            "This app cannot be uninstalled here",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                                "Hide from app drawer" -> {
-                                    settings.hideApp(appPackage)
-                                    recreate()
-                                }
-                                "Remove from this page" -> {
-                                    settings.removeHomeShortcut(currentPage, appPackage)
-                                    updatePage()
-                                }
-                            }
-                        }
-                        .setNegativeButton("Cancel", null)
-                        .showNexis()
-
+                    showAppContextMenu(this, info, false)
                     true
                 }
             }
@@ -3479,6 +3433,107 @@ class MainActivity : Activity() {
                 val page = ((scrollX + pageWidth / 2) / pageWidth + 1).coerceIn(1, gridPages.size)
                 drawerPageIndicator.text = page.toString() + "  /  " + gridPages.size
             }
+        }
+    }
+
+    private fun showAppContextMenu(anchor: View, info: ResolveInfo, fromHome: Boolean) {
+        contextMenuOverlay?.let { root.removeView(it) }
+        val packageName = info.activityInfo.packageName
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            isClickable = true
+            setOnClickListener { root.removeView(this); contextMenuOverlay = null }
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = NexisDesign.rounded(this@MainActivity, NexisDesign.elevatedSurfaceColor, 22)
+            elevation = dp(18).toFloat()
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+            isClickable = true
+            setOnClickListener { }
+        }
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val appIconView = createAppIcon(info)
+        appIconView.setOnLongClickListener {
+            val clip = ClipData.newPlainText("nexis-drawer-app", packageName)
+            startDragAndDrop(clip, View.DragShadowBuilder(appIconView), packageName, 0)
+            root.removeView(overlay); contextMenuOverlay = null
+            true
+        }
+        heading.addView(appIconView, LinearLayout.LayoutParams(dp(42), dp(42)))
+        heading.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+            addView(NexisDesign.text(this@MainActivity, appLabel(info), 15f, textColor, true))
+            addView(NexisDesign.text(this@MainActivity, packageName, 10f, mutedColor))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        card.addView(heading)
+        card.addView(View(this).apply { setBackgroundColor(NexisDesign.dividerColor) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin=dp(10); bottomMargin=dp(7) })
+        fun action(key: String, glyph: String, label: String, callback: () -> Unit) {
+            if (!settings.isContextActionVisible(key)) return
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), 0, dp(10), 0)
+                background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.surfaceColor, 13)
+                isClickable = true
+                setOnClickListener { root.removeView(overlay); contextMenuOverlay = null; callback() }
+            }
+            row.addView(NexisDesign.text(this, glyph, 19f, NexisDesign.accentColor, true),
+                LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT))
+            row.addView(NexisDesign.text(this, label, 13f, textColor, true))
+            card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { bottomMargin=dp(5) })
+        }
+        action("app_info", "ⓘ", "App info") {
+            try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+        }
+        action("uninstall", "−", "Uninstall") {
+            try { startActivity(Intent(Intent.ACTION_UNINSTALL_PACKAGE, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+        }
+        action("edit", "✎", "Edit") {
+            val input = EditText(this).apply {
+                setSingleLine(true); setText(settings.getCustomAppLabel(packageName).ifBlank { appLabel(info) })
+                hint = "App name"; NexisDesign.styleInput(this@MainActivity, this)
+            }
+            val chooseIcon = TextView(this).apply {
+                text = "Choose icon"; gravity = Gravity.CENTER; setTextColor(NexisDesign.accentColor)
+                setPadding(0, dp(14), 0, dp(8))
+                setOnClickListener {
+                    pendingCustomIconPackage = packageName
+                    val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    startActivityForResult(pick, customIconRequest)
+                }
+            }
+            val panel = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(8),dp(4),dp(8),dp(4)); addView(input); addView(chooseIcon) }
+            AlertDialog.Builder(this).setTitle("Edit app").setView(panel)
+                .setPositiveButton("Save") { _, _ ->
+                    settings.setCustomAppLabel(packageName, input.text.toString().trim())
+                    updatePage()
+                    if (drawerOpen) showApps(if (::search.isInitialized) search.text.toString() else "")
+                }.setNegativeButton("Cancel", null).showNexis()
+        }
+        if (fromHome) action("remove", "×", "Remove") {
+            settings.removeHomeShortcut(currentPage, packageName); updatePage()
+        } else action("add_home", "+", "Add to home") {
+            if (settings.addHomeShortcut(currentPage, packageName)) updatePage()
+            else Toast.makeText(this, "Already on this page or page is full", Toast.LENGTH_SHORT).show()
+        }
+        overlay.addView(card, FrameLayout.LayoutParams(dp(236), ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        contextMenuOverlay = overlay
+        val pos = IntArray(2); anchor.getLocationInWindow(pos)
+        overlay.post {
+            val rootPos = IntArray(2); root.getLocationInWindow(rootPos)
+            val w = dp(236); val h = card.height.takeIf { it>0 } ?: dp(240)
+            val x = (pos[0]-rootPos[0]+anchor.width/2-w/2).coerceIn(dp(8),(root.width-w-dp(8)).coerceAtLeast(dp(8)))
+            val below = pos[1]-rootPos[1]+anchor.height+dp(8)
+            val y = if (below+h<root.height-dp(8)) below else (pos[1]-rootPos[1]-h-dp(8)).coerceAtLeast(dp(8))
+            (card.layoutParams as FrameLayout.LayoutParams).apply { leftMargin=x; topMargin=y; gravity=Gravity.TOP or Gravity.START }.also { card.layoutParams=it }
+            card.alpha=0f; card.translationY=dp(8).toFloat()
+            card.animate().alpha(1f).translationY(0f).setDuration(170).start()
         }
     }
 

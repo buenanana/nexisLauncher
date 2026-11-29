@@ -609,6 +609,20 @@ class LauncherSettings(context: Context) {
     fun getDrawerPageSensitivity(): Int = preferences.getInt("drawer_page_sensitivity", 50).coerceIn(1, 100)
     fun setDrawerPageSensitivity(value: Int) { preferences.edit().putInt("drawer_page_sensitivity", value.coerceIn(1, 100)).apply() }
 
+    // Context menu visibility and custom app presentation
+    fun isContextActionVisible(key: String): Boolean = preferences.getBoolean("context_action_$key", true)
+    fun setContextActionVisible(key: String, visible: Boolean) {
+        preferences.edit().putBoolean("context_action_$key", visible).apply()
+    }
+    fun getCustomAppLabel(packageName: String): String = preferences.getString("custom_app_label_$packageName", "") ?: ""
+    fun setCustomAppLabel(packageName: String, label: String) {
+        preferences.edit().putString("custom_app_label_$packageName", label).apply()
+    }
+    fun getCustomAppIcon(packageName: String): String = preferences.getString("custom_app_icon_$packageName", "") ?: ""
+    fun setCustomAppIcon(packageName: String, uri: String) {
+        preferences.edit().putString("custom_app_icon_$packageName", uri).apply()
+    }
+
     // Home screen gestures
     fun getSwipeUpAction(): Int = preferences.getInt("gesture_swipe_up", 1).coerceIn(0, 3)
     fun setSwipeUpAction(value: Int) { preferences.edit().putInt("gesture_swipe_up", value.coerceIn(0, 3)).apply() }
