@@ -23,8 +23,8 @@ A customizable Android launcher built around customization, flexibility, and a m
 </p>
 
 ## Download
-**Latest Version:** 3.4.20 (beta)
-[Download nexis Launcher](https://github.com/buenanana/nexisLauncher/releases/latest)
+**Latest Version:**  [![Latest Release](https://img.shields.io/github/v/release/buenanana/nexisLauncher?include_prereleases&display_name=tag&style=flat-square)](https://github.com/buenanana/nexisLauncher/releases/latest)
+
 
 ## Compatibility
 Minimum Android Version: Android 10
