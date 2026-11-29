@@ -3456,7 +3456,7 @@ class MainActivity : Activity() {
         val appIconView = createAppIcon(info)
         appIconView.setOnLongClickListener {
             val clip = ClipData.newPlainText("nexis-drawer-app", packageName)
-            startDragAndDrop(clip, View.DragShadowBuilder(appIconView), packageName, 0)
+            appIconView.startDragAndDrop(clip, View.DragShadowBuilder(appIconView), packageName, 0)
             root.removeView(overlay); contextMenuOverlay = null
             true
         }
