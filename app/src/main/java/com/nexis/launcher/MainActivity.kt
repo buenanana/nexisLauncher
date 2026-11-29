@@ -958,7 +958,7 @@ class MainActivity : Activity() {
                     }
                     updated.remove(info.activityInfo.packageName)
                     settings.setDockPackages(updated)
-                    recreate()
+                    refreshDock()
                 }
             }
             dockRemoveButtons.add(removeButton)
@@ -1023,7 +1023,7 @@ class MainActivity : Activity() {
                         }
 
                         settings.setDockPackages(dockPackages)
-                        recreate()
+                        refreshDock()
                     }
                     true
                 }
@@ -1707,6 +1707,104 @@ class MainActivity : Activity() {
                 1f
             )
         )
+    }
+
+    private fun refreshDock() {
+        if (!::home.isInitialized || !::pageContainer.isInitialized) return
+
+        val existingHome = home
+        val existingPageContainer = pageContainer
+        val existingIndicator = homePageIndicator
+        val existingDock = dockView
+        val dockParent = existingDock?.parent as? ViewGroup
+        val dockLayoutParams = existingDock?.layoutParams
+
+        // Rebuild the dock view only. The Activity and home-screen page stay alive.
+        buildHome()
+        val replacementDock = dockView
+
+        home = existingHome
+        pageContainer = existingPageContainer
+        homePageIndicator = existingIndicator
+
+        if (dockParent != null && replacementDock != null && dockLayoutParams != null) {
+            val index = dockParent.indexOfChild(existingDock)
+            dockParent.removeView(existingDock)
+            dockParent.addView(replacementDock, index.coerceAtLeast(0), dockLayoutParams)
+        }
+        updateDockEditControls()
+    }
+
+    private fun addDrawerDropTarget(parent: LinearLayout, title: String, addToDock: Boolean) {
+        val target = TextView(this).apply {
+            text = title
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            background = NexisDesign.interactiveSurface(
+                this@MainActivity, NexisDesign.surfaceColor, 16
+            )
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            setOnDragListener { view, event ->
+                when (event.action) {
+                    android.view.DragEvent.ACTION_DRAG_STARTED ->
+                        event.clipDescription?.label == "nexis-drawer-app"
+                    android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                        view.background = NexisDesign.interactiveSurface(
+                            this@MainActivity, NexisDesign.selectedColor, 16
+                        )
+                        true
+                    }
+                    android.view.DragEvent.ACTION_DRAG_EXITED,
+                    android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                        view.background = NexisDesign.interactiveSurface(
+                            this@MainActivity, NexisDesign.surfaceColor, 16
+                        )
+                        true
+                    }
+                    android.view.DragEvent.ACTION_DROP -> {
+                        val packageName = event.clipData?.getItemAt(0)?.text?.toString().orEmpty()
+                        val installed = apps.any { it.activityInfo.packageName == packageName }
+                        if (!installed) return@setOnDragListener false
+
+                        if (addToDock) {
+                            val dockPackages = if (settings.hasCustomDock()) {
+                                settings.getDockPackages().toMutableList()
+                            } else {
+                                findDockApps().map { it.activityInfo.packageName }.toMutableList()
+                            }
+                            dockPackages.remove(packageName)
+                            if (dockPackages.size >= settings.getDockIconCount()) {
+                                Toast.makeText(this@MainActivity, "The dock is full", Toast.LENGTH_SHORT).show()
+                                return@setOnDragListener true
+                            }
+                            dockPackages.add(packageName)
+                            settings.setDockPackages(dockPackages)
+                            refreshDock()
+                        } else {
+                            val slots = settings.getHomeShortcutGrid(currentPage, 64)
+                            val emptySlot = slots.indexOfFirst { it.isBlank() }
+                            if (emptySlot < 0) {
+                                Toast.makeText(this@MainActivity, "No free space on this home screen", Toast.LENGTH_SHORT).show()
+                                return@setOnDragListener true
+                            }
+                            slots[emptySlot] = packageName
+                            settings.setHomeShortcutGrid(currentPage, slots, 64)
+                            updatePage()
+                        }
+
+                        closeDrawer()
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        parent.addView(target, LinearLayout.LayoutParams(
+            0, dp(46), 1f
+        ).apply {
+            if (addToDock) leftMargin = dp(6) else rightMargin = dp(6)
+        })
     }
 
     private fun updateDockEditControls() {
@@ -3282,9 +3380,20 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dp(32)
+                bottomMargin = dp(10)
             }
         )
+
+        val placementTray = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(4), dp(16), dp(18))
+        }
+        addDrawerDropTarget(placementTray, "Home screen", false)
+        addDrawerDropTarget(placementTray, "Dock", true)
+        content.addView(placementTray, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(58)
+        ))
 
         drawer.addView(
             content,
