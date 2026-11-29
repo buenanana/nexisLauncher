@@ -191,49 +191,49 @@ class SettingsActivity : Activity() {
             "Customize" -> {
                 addPageHeading("Customize", "All your nexis customization tools, together in one place")
                 addSection(content, "PERSONALIZATION")
-                addActionRow(content, "Home Screen", "Customize your home screen layout and page behavior") {
+                addActionRow(content, "Home Screen", "Customize your home screen layout and page behavior", showChevron = true) {
                     activePage = "Home"
                     showCategory("Home")
                 }
-                addActionRow(content, "Dock", "Arrange and customize your favorite app shortcuts") {
+                addActionRow(content, "Dock", "Arrange and customize your favorite app shortcuts", showChevron = true) {
                     activePage = "Dock"
                     showCategory("Dock")
                 }
-                addActionRow(content, "App Drawer", "Organize your apps, pages, labels, and search") {
+                addActionRow(content, "App Drawer", "Organize your apps, pages, labels, and search", showChevron = true) {
                     activePage = "App drawer"
                     showCategory("App drawer")
                 }
-                addActionRow(content, "Folders", "Customize folder previews, backgrounds, and shape") {
+                addActionRow(content, "Folders", "Customize folder previews, backgrounds, and shape", showChevron = true) {
                     activePage = "Folders"
                     showCategory("Folders")
                 }
-                addActionRow(content, "Widgets", "Customize widget surfaces, shape, and depth") {
+                addActionRow(content, "Widgets", "Customize widget surfaces, shape, and depth", showChevron = true) {
                     activePage = "Widgets"
                     showCategory("Widgets")
                 }
-                addActionRow(content, "Search", "Customize the app drawer search field and controls") {
+                addActionRow(content, "Search", "Customize the app drawer search field and controls", showChevron = true) {
                     activePage = "Search"
                     showCategory("Search")
                 }
-                addActionRow(content, "App menu", "Choose which actions appear when you long-press an app") {
+                addActionRow(content, "App menu", "Choose which actions appear when you long-press an app", showChevron = true) {
                     activePage = "App menu"
                     showCategory("App menu")
                 }
                 addSection(content, "SYSTEM")
-                addActionRow(content, "Gestures", "Choose what happens when you swipe or double-tap the home screen") {
+                addActionRow(content, "Gestures", "Choose what happens when you swipe or double-tap the home screen", showChevron = true) {
                     activePage = "Gestures"
                     showCategory("Gestures")
                 }
-                addActionRow(content, "Status Bar & System", "Customize status bar icons and immersive display behavior") {
+                addActionRow(content, "Status Bar & System", "Customize status bar icons and immersive display behavior", showChevron = true) {
                     activePage = "System"
                     showCategory("System")
                 }
                 addSection(content, "APPEARANCE & MOTION")
-                addActionRow(content, "Theme", "Customize colors, surfaces, shapes, and saved themes") {
+                addActionRow(content, "Theme", "Customize colors, surfaces, shapes, and saved themes", showChevron = true) {
                     activePage = "Theme"
                     showCategory("Theme")
                 }
-                addActionRow(content, "Animation", "Control transitions, motion styles, and component animations") {
+                addActionRow(content, "Animation", "Control transitions, motion styles, and component animations", showChevron = true) {
                     activePage = "Animation"
                     showCategory("Animation")
                 }
@@ -1436,7 +1436,6 @@ class SettingsActivity : Activity() {
         name.addView(NexisDesign.text(this, label, 14f, NexisDesign.textColor, true))
         name.addView(NexisDesign.text(this, String.format("#%06X", 0xFFFFFF and color), 12f, NexisDesign.mutedTextColor))
         row.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(NexisDesign.text(this, "›", 24f, NexisDesign.accentColor))
         row.setOnClickListener { showColorEditor(label, key, color) }
         parent.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1654,16 +1653,45 @@ class SettingsActivity : Activity() {
             (value * resources.displayMetrics.density).toInt()
     }
 
-    private fun addActionRow(parent: LinearLayout, title: String, subtitle: String, action: () -> Unit) {
+    private fun addActionRow(
+        parent: LinearLayout,
+        title: String,
+        subtitle: String,
+        showChevron: Boolean = false,
+        action: () -> Unit
+    ) {
+        val group = (parent.getChildAt(parent.childCount - 1) as? LinearLayout)
+            ?.takeIf { it.tag == "nexis_action_row_group" } ?: LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                tag = "nexis_action_row_group"
+                background = NexisDesign.rounded(this@SettingsActivity, NexisDesign.surfaceColor, 16)
+                clipToOutline = true
+                parent.addView(this, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) })
+            }
+
+        if (group.childCount > 0) {
+            val separator = View(this).apply { setBackgroundColor(NexisDesign.dividerColor) }
+            group.addView(separator, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+            ).apply {
+                marginStart = dp(14)
+                marginEnd = dp(14)
+            })
+        }
+
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = NexisDesign.interactiveSurface(this@SettingsActivity, NexisDesign.surfaceColor, 14)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(13), dp(14), dp(13))
             isClickable = true
             isFocusable = true
+            background = NexisDesign.interactiveSurface(
+                this@SettingsActivity, android.graphics.Color.TRANSPARENT, 0
+            )
             setOnClickListener { action() }
         }
-        val rowContent = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val iconRes = when (title) {
             "Home Screen" -> R.drawable.ic_home
             "Dock" -> R.drawable.ic_shelf_auto_hide
@@ -1683,16 +1711,22 @@ class SettingsActivity : Activity() {
                 setImageResource(iconRes)
                 imageTintList = android.content.res.ColorStateList.valueOf(NexisDesign.accentColor)
             }
-            rowContent.addView(icon, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
+            row.addView(icon, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
         }
         val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         labels.addView(NexisDesign.text(this@SettingsActivity, title, 14f, NexisDesign.textColor, true))
-        labels.addView(NexisDesign.text(this@SettingsActivity, subtitle, 12f, NexisDesign.mutedTextColor).apply { setPadding(0, dp(3), 0, 0) })
-        rowContent.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(rowContent)
-        parent.addView(row, LinearLayout.LayoutParams(
+        labels.addView(NexisDesign.text(this@SettingsActivity, subtitle, 12f, NexisDesign.mutedTextColor).apply {
+            setPadding(0, dp(3), 0, 0)
+        })
+        row.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (showChevron) {
+            row.addView(NexisDesign.text(
+                this@SettingsActivity, "›", 23f, NexisDesign.mutedTextColor
+            ).apply { gravity = Gravity.CENTER })
+        }
+        group.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(8) })
+        ))
     }
 
     private fun addChoiceSetting(
@@ -1716,7 +1750,6 @@ class SettingsActivity : Activity() {
             this, options[selected.coerceIn(options.indices)], 12f, NexisDesign.mutedTextColor
         ).apply { setPadding(0, dp(3), 0, 0) })
         row.addView(textColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(NexisDesign.text(this, "›", 24f, NexisDesign.accentColor))
         row.setOnClickListener {
             val dialog = android.app.AlertDialog.Builder(this)
                 .setTitle(label)
