@@ -942,12 +942,11 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             ))
             val removeButton = TextView(this).apply {
-                text = "×"
-                textSize = 17f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setImageResource(R.drawable.ic_remove_app)
+                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 background = rounded(Color.argb(225, 150, 45, 55), 20)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                contentDescription = "Remove dock app"
                 visibility = View.GONE
                 isClickable = true
                 isFocusable = true
@@ -1257,13 +1256,12 @@ class MainActivity : Activity() {
                         ViewGroup.LayoutParams.MATCH_PARENT
                     ))
                     if (editPanelOpen) {
-                        val removeButton = TextView(this).apply {
-                            text = "×"
-                            textSize = 17f
-                            typeface = Typeface.DEFAULT_BOLD
-                            gravity = Gravity.CENTER
-                            setTextColor(Color.WHITE)
+                        val removeButton = ImageView(this).apply {
+                            setImageResource(R.drawable.ic_remove_app)
+                            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                             background = rounded(Color.argb(225, 150, 45, 55), 20)
+                            setPadding(dp(4), dp(4), dp(4), dp(4))
+                            contentDescription = "Remove folder"
                             setOnClickListener {
                                 slots[index] = ""
                                 settings.deleteFolder(folderId)
@@ -1291,10 +1289,7 @@ class MainActivity : Activity() {
                                 launchApp(info)
                             }
                         }
-                        setOnLongClickListener {
-                            showAppContextMenu(this, info, true)
-                            true
-                        }
+                        attachAppPressHandling(this, info, true)
                     }
 
                     if (editPanelOpen) startEditWiggle(item, index)
@@ -3375,11 +3370,7 @@ class MainActivity : Activity() {
                     launchApp(info)
                 }
 
-                // Long-press opens the custom contextual surface.
-                setOnLongClickListener {
-                    showAppContextMenu(this, info, false)
-                    true
-                }
+                attachAppPressHandling(this, info, false)
             }
 
             val iconSize = dp(settings.getDrawerIconSize())
@@ -3432,6 +3423,56 @@ class MainActivity : Activity() {
                     ?: horizontalScroll.width.coerceAtLeast(1)
                 val page = ((scrollX + pageWidth / 2) / pageWidth + 1).coerceIn(1, gridPages.size)
                 drawerPageIndicator.text = page.toString() + "  /  " + gridPages.size
+            }
+        }
+    }
+
+    private fun attachAppPressHandling(view: View, info: ResolveInfo, fromHome: Boolean) {
+        val handler = Handler(Looper.getMainLooper())
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var longPressHandled = false
+        var dragging = false
+        var longPressTask: Runnable? = null
+
+        view.setOnTouchListener { touched, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    longPressHandled = false
+                    dragging = false
+                    longPressTask?.let(handler::removeCallbacks)
+                    val task = Runnable {
+                        if (!touched.isAttachedToWindow || dragging) return@Runnable
+                        longPressHandled = true
+                        if (!(fromHome && editPanelOpen)) {
+                            showAppContextMenu(touched, info, fromHome)
+                        }
+                    }
+                    longPressTask = task
+                    handler.postDelayed(task, ViewConfiguration.getLongPressTimeout().toLong())
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (!dragging && kotlin.math.hypot(dx.toDouble(), dy.toDouble()) > touchSlop) {
+                        longPressTask?.let(handler::removeCallbacks)
+                        dragging = true
+                        val packageName = info.activityInfo.packageName
+                        val clipLabel = if (fromHome) "nexis-shortcut" else "nexis-drawer-app"
+                        val clip = ClipData.newPlainText(clipLabel, packageName)
+                        touched.startDragAndDrop(clip, View.DragShadowBuilder(touched), packageName, 0)
+                        true
+                    } else dragging
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    longPressTask?.let(handler::removeCallbacks)
+                    longPressTask = null
+                    dragging
+                }
+                else -> dragging
             }
         }
     }
