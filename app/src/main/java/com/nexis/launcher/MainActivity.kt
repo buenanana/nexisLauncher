@@ -1723,6 +1723,10 @@ class MainActivity : Activity() {
         buildHome()
         val replacementDock = dockView
 
+        // buildHome() attaches the replacement dock to its temporary home layout.
+        // Detach it before moving it into the live home layout.
+        (replacementDock?.parent as? ViewGroup)?.removeView(replacementDock)
+
         home = existingHome
         pageContainer = existingPageContainer
         homePageIndicator = existingIndicator
