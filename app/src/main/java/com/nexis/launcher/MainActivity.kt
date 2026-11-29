@@ -3407,7 +3407,14 @@ class MainActivity : Activity() {
                     android.view.DragEvent.ACTION_DRAG_STARTED ->
                         event.clipDescription?.label == "nexis-drawer-app"
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
-                        closeDrawer()
+                        // Hand the still-active system drag to the home screen immediately.
+                        // An animated close leaves the drawer covering the underlying drop targets.
+                        drawer.animate().cancel()
+                        drawerOpen = false
+                        drawer.visibility = View.GONE
+                        drawer.translationY = 0f
+                        drawer.alpha = 1f
+                        drawer.setLayerType(View.LAYER_TYPE_NONE, null)
                         true
                     }
                     else -> true
