@@ -33,7 +33,6 @@ class SettingsActivity : Activity() {
         "Customize",
         "Hidden apps",
         "Icons",
-        "Developer",
         "About"
     )
 
@@ -252,13 +251,6 @@ class SettingsActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(12) })
 
-                addSection(content, "APPLICATION")
-                addInfoRow(content, "Application ID", packageName)
-                addInfoRow(content, "Android version", android.os.Build.VERSION.RELEASE)
-                addInfoRow(content, "Android SDK", android.os.Build.VERSION.SDK_INT.toString())
-            }
-            "Developer" -> {
-                addPageHeading("Developer options", "Tools for testing and presenting nexis")
                 addSection(content, "PRESENTATION")
                 addSwitch(content, "Demo Mode", settings.isDemoModeEnabled()) { enabled ->
                     settings.setDemoModeEnabled(enabled)
@@ -273,7 +265,12 @@ class SettingsActivity : Activity() {
                     "Show only system apps in the app drawer. Your installed apps, home screen, folders, and other settings remain unchanged.",
                     12f, NexisDesign.mutedTextColor
                 ).apply { setPadding(0, dp(4), 0, dp(8)) })
+                addSection(content, "APPLICATION")
+                addInfoRow(content, "Application ID", packageName)
+                addInfoRow(content, "Android version", android.os.Build.VERSION.RELEASE)
+                addInfoRow(content, "Android SDK", android.os.Build.VERSION.SDK_INT.toString())
             }
+
             "Home" -> {
                 addPageHeading("Home Screen", "Customize your home screen layout and page behavior")
                 addSection(content, "CLOCK & DATE")

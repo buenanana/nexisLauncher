@@ -3132,18 +3132,17 @@ class MainActivity : Activity() {
 
         // SETTINGS BUTTON
 
-        val settingsButton = TextView(this).apply {
-            text = "⚙"
-            textSize = 24f
-            gravity = Gravity.CENTER
-            setTextColor(textColor)
+        val settingsButton = FrameLayout(this).apply {
             background = rounded(panelColor, 14)
             isClickable = true
             isFocusable = true
-
-            setOnClickListener {
-                openSettings()
+            val icon = ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_settings)
+                imageTintList = android.content.res.ColorStateList.valueOf(textColor)
+                scaleType = ImageView.ScaleType.CENTER
             }
+            addView(icon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            setOnClickListener { openSettings() }
         }
 
         val searchHeight = dp(settings.getSearchHeight())
@@ -3388,17 +3387,6 @@ class MainActivity : Activity() {
             }
         )
 
-        val placementTray = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(4), dp(16), dp(18))
-        }
-        addDrawerDropTarget(placementTray, "Home screen", false)
-        addDrawerDropTarget(placementTray, "Dock", true)
-        content.addView(placementTray, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(58)
-        ))
-
         drawer.addView(
             content,
             FrameLayout.LayoutParams(
@@ -3406,6 +3394,43 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+
+        val topDragZone = TextView(this).apply {
+            text = "Move to home screen or dock"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(NexisDesign.accentColor)
+            background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.selectedColor, 18)
+            visibility = View.GONE
+            setOnDragListener { _, event ->
+                when (event.action) {
+                    android.view.DragEvent.ACTION_DRAG_STARTED ->
+                        event.clipDescription?.label == "nexis-drawer-app"
+                    android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                        closeDrawer()
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        drawer.addView(topDragZone, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(52), Gravity.TOP
+        ).apply { leftMargin = dp(18); rightMargin = dp(18); topMargin = dp(8) })
+        drawer.setOnDragListener { _, event ->
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> {
+                    val accepts = event.clipDescription?.label == "nexis-drawer-app"
+                    topDragZone.visibility = if (accepts) View.VISIBLE else View.GONE
+                    accepts
+                }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    topDragZone.visibility = View.GONE
+                    true
+                }
+                else -> true
+            }
+        }
 
     }
 
@@ -3712,7 +3737,7 @@ class MainActivity : Activity() {
         action("app_info", "ⓘ", "App info") {
             try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
         }
-        action("uninstall", "−", "Uninstall") {
+        action("uninstall", "⛔", "Uninstall") {
             try { startActivity(Intent(Intent.ACTION_UNINSTALL_PACKAGE, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
         }
         action("edit", "✎", "Edit") {
