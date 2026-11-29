@@ -941,7 +941,7 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             ))
-            val removeButton = TextView(this).apply {
+            val removeButton = ImageView(this).apply {
                 setImageResource(R.drawable.ic_remove_app)
                 imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 background = rounded(Color.argb(225, 150, 45, 55), 20)
