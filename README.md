@@ -23,7 +23,7 @@ A customizable Android launcher built around customization, flexibility, and a m
 </p>
 
 ## Download
-**Latest Version:** 3.4.19 (beta)
+**Latest Version:** 3.4.20 (beta)
 [Download nexis Launcher](https://github.com/buenanana/nexisLauncher/releases/latest)
 
 ## Compatibility
