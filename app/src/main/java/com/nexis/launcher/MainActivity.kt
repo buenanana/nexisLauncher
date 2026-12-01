@@ -1954,15 +1954,15 @@ class MainActivity : Activity() {
             }
             header.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
 
-            val more = ImageView(this).apply {
-                setImageResource(R.drawable.ic_more)
-                imageTintList = android.content.res.ColorStateList.valueOf(textColor)
+            val more = TextView(this).apply {
+                text = "⋮"
+                textSize = 24f
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
                 contentDescription = "Folder options"
-                scaleType = ImageView.ScaleType.CENTER
                 background = NexisDesign.interactiveSurface(
                     this@MainActivity, NexisDesign.surfaceColor, NexisDesign.radiusLarge
                 )
-                setPadding(dp(8), dp(8), dp(8), dp(8))
                 setOnClickListener { anchor ->
                     val menu = android.widget.PopupMenu(this@MainActivity, anchor)
                     menu.menu.add("Rename folder").setOnMenuItemClickListener {
