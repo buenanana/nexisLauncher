@@ -2101,7 +2101,13 @@ class MainActivity : Activity() {
                                 val from = packages.indexOf(dragged)
                                 if (from >= 0 && dragged != packageName) {
                                     if (packageName.isNotBlank()) java.util.Collections.swap(packages, from, index)
-                                    else packages.add(index.coerceAtMost(packages.size), packages.removeAt(from))
+                                    else {
+                                        // Remove first, then clamp against the shortened list.
+                                        // Evaluating the insertion index before removeAt() can leave
+                                        // it one past the new end of the list.
+                                        val movedPackage = packages.removeAt(from)
+                                        packages.add(index.coerceIn(0, packages.size), movedPackage)
+                                    }
                                     settings.setFolderApps(folderId, packages.filter { it.isNotBlank() })
                                     // Wait until Android has finished dispatching the drag.
                                     // Rebuilding the grid during DROP can invalidate its drop targets.
