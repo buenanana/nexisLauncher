@@ -92,6 +92,13 @@ class LauncherSettings(context: Context) {
             .apply()
     }
 
+    fun getDefaultHomePage(): Int =
+        preferences.getInt("default_home_page", 0).coerceAtLeast(0)
+
+    fun setDefaultHomePage(page: Int) {
+        preferences.edit().putInt("default_home_page", page.coerceAtLeast(0)).apply()
+    }
+
     // Home screen shortcuts
 
     fun getHomeShortcuts(page: Int): List<String> {

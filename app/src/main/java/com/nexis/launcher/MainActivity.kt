@@ -121,6 +121,10 @@ class MainActivity : Activity() {
     private var pendingCustomIconPackage: String? = null
     private val customIconRequest = 4301
     private var editPanelOpen = false
+    private var editorPage = 0
+    private lateinit var pageEditorPreview: FrameLayout
+    private lateinit var pageEditorIndicators: LinearLayout
+    private lateinit var pageEditorPageLabel: TextView
     private var navigatingPage = false
     private var refreshOnResume = false
     private var drawerGestureActive = false
@@ -537,7 +541,7 @@ class MainActivity : Activity() {
     }
 
     private fun initializeLauncherUi() {
-        currentPage = settings.getCurrentPage()
+        currentPage = settings.getDefaultHomePage()
             .coerceIn(0, totalPages - 1)
 
         if (android.os.Build.VERSION.SDK_INT < 33 &&
@@ -1611,57 +1615,116 @@ class MainActivity : Activity() {
 
     private fun buildEditPanel() {
         editOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundColor(Color.argb(246, 20, 23, 29))
             visibility = View.GONE
-            isClickable = false
-        }
-
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(Color.argb(238, 35, 39, 47), 24)
-            setPadding(dp(12), dp(12), dp(12), dp(14))
             isClickable = true
             isFocusable = true
         }
 
-        val options = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), statusBarInset + dp(20), dp(22), navigationBarInset + dp(18))
         }
 
-        addEditOption(options, R.drawable.ic_add_app, "Add app") {
-            showAppPicker(null)
+        val heading = TextView(this).apply {
+            text = "Home screen"
+            textSize = 25f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(textColor)
         }
+        content.addView(heading)
 
-        addEditOption(options, R.drawable.ic_widgets, "Widgets") {
-            showWidgetPicker()
+        val subtitle = TextView(this).apply {
+            text = "Swipe through your pages"
+            textSize = 13f
+            setTextColor(mutedColor)
+            setPadding(0, dp(4), 0, dp(10))
         }
+        content.addView(subtitle)
 
-        addEditOption(options, R.drawable.ic_pages, "Pages") {
-            showPageManager()
-        }
-
-        addEditOption(options, R.drawable.ic_done, "Done") {
-            closeEditPanel()
-        }
-
-        panel.addView(
-            options,
+        pageEditorPreview = FrameLayout(this)
+        content.addView(
+            pageEditorPreview,
             LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(94)
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
             )
         )
 
-        val panelParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM
-        ).apply {
-            setMargins(dp(14), 0, dp(14), navigationBarInset + dp(18))
+        val defaultLabel = TextView(this).apply {
+            text = "DEFAULT HOME PAGE"
+            textSize = 10f
+            letterSpacing = 0.12f
+            gravity = Gravity.CENTER
+            setTextColor(mutedColor)
+            setPadding(0, dp(8), 0, dp(5))
         }
-        editOverlay.addView(panel, panelParams)
+        content.addView(defaultLabel)
 
+        pageEditorIndicators = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2), 0, dp(12))
+        }
+        content.addView(pageEditorIndicators)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun addEditorAction(symbol: String, label: String, action: () -> Unit, emphasized: Boolean = false) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                background = NexisDesign.interactiveSurface(
+                    this@MainActivity,
+                    if (emphasized) NexisDesign.accentColor else NexisDesign.elevatedSurfaceColor,
+                    NexisDesign.radiusMedium
+                )
+                setPadding(dp(4), dp(9), dp(4), dp(9))
+                setOnClickListener { action() }
+            }
+            val glyph = TextView(this).apply {
+                text = symbol
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setTextColor(if (emphasized) Color.WHITE else textColor)
+            }
+            item.addView(glyph)
+            val name = TextView(this).apply {
+                text = label
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(if (emphasized) Color.WHITE else mutedColor)
+                setPadding(0, dp(3), 0, 0)
+            }
+            item.addView(name)
+            actions.addView(item, LinearLayout.LayoutParams(0, dp(62), 1f).apply {
+                setMargins(dp(4), 0, dp(4), 0)
+            })
+        }
+
+        addEditorAction("⚙", "Settings", {
+            closeEditPanel()
+            openSettings()
+        })
+        addEditorAction("▦", "Widgets", {
+            showWidgetPicker()
+        })
+        addEditorAction("✓", "Done", {
+            closeEditPanel()
+        }, true)
+
+        content.addView(actions)
+        editOverlay.addView(
+            content,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        renderPageEditor()
         root.addView(
             editOverlay,
             FrameLayout.LayoutParams(
@@ -1669,6 +1732,222 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+    }
+
+    private fun renderPageEditor() {
+        if (!::pageEditorPreview.isInitialized) return
+        pageEditorPreview.removeAllViews()
+
+        val pageCount = totalPages
+        editorPage = editorPage.coerceIn(0, pageCount - 1)
+        pageEditorPageLabel = TextView(this).apply {
+            text = "PAGE ${editorPage + 1} OF $pageCount"
+            textSize = 10f
+            letterSpacing = 0.1f
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(NexisDesign.surfaceColor, 26)
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+            elevation = dp(8).toFloat()
+        }
+
+        val cardHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val pageName = TextView(this).apply {
+            text = "Page ${editorPage + 1}"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(textColor)
+        }
+        cardHeader.addView(pageName, LinearLayout.LayoutParams(0, dp(32), 1f))
+        if (pageCount > 1) {
+            val delete = TextView(this).apply {
+                text = "×"
+                textSize = 23f
+                gravity = Gravity.CENTER
+                setTextColor(mutedColor)
+                background = NexisDesign.interactiveSurface(
+                    this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall
+                )
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Delete Page ${editorPage + 1}?")
+                        .setMessage("Apps and widgets on this page will be removed.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete") { _, _ ->
+                            val removed = editorPage
+                            val oldDefault = settings.getDefaultHomePage()
+                            settings.removePage(removed)
+                            val newDefault = when {
+                                oldDefault == removed -> 0
+                                oldDefault > removed -> oldDefault - 1
+                                else -> oldDefault
+                            }.coerceIn(0, totalPages - 1)
+                            settings.setDefaultHomePage(newDefault)
+                            editorPage = editorPage.coerceAtMost(totalPages - 1)
+                            renderPageEditor()
+                        }
+                        .showNexis()
+                }
+            }
+            cardHeader.addView(delete, LinearLayout.LayoutParams(dp(34), dp(32)))
+        }
+        card.addView(cardHeader)
+
+        val fauxClock = TextView(this).apply {
+            text = "9:41"
+            textSize = 30f
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            setTextColor(textColor)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(9), 0, dp(1))
+        }
+        card.addView(fauxClock)
+        val fauxDate = TextView(this).apply {
+            text = "Tuesday, December 1"
+            textSize = 8f
+            gravity = Gravity.CENTER
+            setTextColor(mutedColor)
+            setPadding(0, 0, 0, dp(12))
+        }
+        card.addView(fauxDate)
+
+        val columns = settings.getHomeGridColumns()
+        val rows = settings.getHomeGridRows()
+        val capacity = columns * rows
+        val slots = settings.getHomeShortcutGrid(editorPage, capacity)
+        val grid = GridLayout(this).apply {
+            columnCount = columns
+            rowCount = rows
+            useDefaultMargins = false
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+        }
+        slots.take(capacity).forEachIndexed { index, packageName ->
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(1), dp(2), dp(1), dp(2))
+            }
+            val icon = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                if (packageName.startsWith("folder:")) {
+                    setImageDrawable(null)
+                    contentDescription = "Folder"
+                } else if (packageName.isNotBlank()) {
+                    val info = apps.firstOrNull { it.activityInfo.packageName == packageName }
+                    if (info != null) setImageDrawable(appIcon(info))
+                    contentDescription = packageName
+                }
+            }
+            if (packageName.isNotBlank()) {
+                cell.addView(icon, LinearLayout.LayoutParams(dp(27), dp(27)))
+            } else {
+                val placeholder = View(this).apply {
+                    background = rounded(Color.argb(35, Color.red(textColor), Color.green(textColor), Color.blue(textColor)), 9)
+                }
+                cell.addView(placeholder, LinearLayout.LayoutParams(dp(22), dp(22)))
+            }
+            val label = TextView(this).apply {
+                text = when {
+                    packageName.isBlank() -> ""
+                    packageName.startsWith("folder:") -> "Folder"
+                    else -> apps.firstOrNull { it.activityInfo.packageName == packageName }?.let { appLabel(it) }?.take(10).orEmpty()
+                }
+                textSize = 7f
+                gravity = Gravity.CENTER
+                setTextColor(mutedColor)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(2), 0, 0)
+            }
+            cell.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(12)))
+            val params = GridLayout.LayoutParams(
+                GridLayout.spec(index / columns, 1f),
+                GridLayout.spec(index % columns, 1f)
+            ).apply {
+                width = 0
+                height = 0
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+            grid.addView(cell, params)
+        }
+        card.addView(grid, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        val cardFooter = TextView(this).apply {
+            text = "nexis"
+            textSize = 9f
+            letterSpacing = 0.16f
+            gravity = Gravity.CENTER
+            setTextColor(mutedColor)
+            setPadding(0, dp(8), 0, 0)
+        }
+        card.addView(cardFooter)
+
+        val cardParams = FrameLayout.LayoutParams(dp(264), dp(410), Gravity.CENTER)
+        pageEditorPreview.addView(card, cardParams)
+        pageEditorPreview.addView(
+            pageEditorPageLabel,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(24), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        )
+
+        pageEditorPreview.setOnTouchListener(object : View.OnTouchListener {
+            private var downX = 0f
+            override fun onTouch(view: View, event: MotionEvent): Boolean {
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.x
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val delta = event.x - downX
+                        if (abs(delta) > dp(42)) {
+                            if (delta < 0) {
+                                if (editorPage < totalPages - 1) {
+                                    editorPage++
+                                } else if (totalPages < 10) {
+                                    settings.setPageCount(totalPages + 1)
+                                    editorPage = totalPages - 1
+                                } else {
+                                    Toast.makeText(this@MainActivity, "You can have up to 10 pages", Toast.LENGTH_SHORT).show()
+                                }
+                            } else if (editorPage > 0) {
+                                editorPage--
+                            }
+                            renderPageEditor()
+                        }
+                        return true
+                    }
+                    MotionEvent.ACTION_CANCEL -> return true
+                }
+                return true
+            }
+        })
+
+        pageEditorIndicators.removeAllViews()
+        val defaultPage = settings.getDefaultHomePage().coerceIn(0, totalPages - 1)
+        repeat(totalPages) { index ->
+            val dot = TextView(this).apply {
+                text = if (index == defaultPage) "●" else "○"
+                textSize = 17f
+                gravity = Gravity.CENTER
+                setTextColor(if (index == defaultPage) NexisDesign.accentColor else mutedColor)
+                setPadding(dp(5), 0, dp(5), 0)
+                contentDescription = "Set page ${index + 1} as default"
+                setOnClickListener {
+                    settings.setDefaultHomePage(index)
+                    renderPageEditor()
+                }
+            }
+            pageEditorIndicators.addView(dot)
+        }
     }
 
     private fun addEditOption(
@@ -1840,6 +2119,7 @@ class MainActivity : Activity() {
         if (drawerOpen || editPanelOpen) return
 
         editPanelOpen = true
+        editorPage = currentPage
         updatePage()
         updateDockEditControls()
         editOverlay.visibility = View.VISIBLE
@@ -1856,6 +2136,8 @@ class MainActivity : Activity() {
     private fun closeEditPanel() {
         if (!editPanelOpen) return
 
+        currentPage = editorPage.coerceIn(0, totalPages - 1)
+        settings.setCurrentPage(currentPage)
         editPanelOpen = false
         updatePage()
         updateDockEditControls()
