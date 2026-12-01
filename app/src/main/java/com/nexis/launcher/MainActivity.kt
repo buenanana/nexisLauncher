@@ -261,6 +261,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun createEditPanelBackground(): Drawable {
+        val wallpaperBlur = blurredWallpaper
+        return if (wallpaperBlur != null && !wallpaperBlur.isRecycled) {
+            LayerDrawable(
+                arrayOf(
+                    BitmapDrawable(resources, wallpaperBlur).apply { gravity = Gravity.FILL },
+                    ColorDrawable(Color.argb(125, 20, 23, 29))
+                )
+            )
+        } else {
+            ColorDrawable(Color.rgb(20, 23, 29))
+        }
+    }
+
     private fun createDrawerBackground(): Drawable {
         val wallpaperBlur = blurredWallpaper
         return if (wallpaperBlur != null) {
@@ -322,6 +336,7 @@ class MainActivity : Activity() {
 
     private fun updateBlurredSurfaces() {
         if (::drawer.isInitialized) drawer.background = createDrawerBackground()
+        if (::editOverlay.isInitialized) editOverlay.background = createEditPanelBackground()
         dockView?.let { dock -> applyDockBackground(dock, settings.getDockIconSize(), settings.getDockCornerRadius()) }
     }
 
@@ -1615,7 +1630,7 @@ class MainActivity : Activity() {
 
     private fun buildEditPanel() {
         editOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.argb(246, 20, 23, 29))
+            background = createEditPanelBackground()
             visibility = View.GONE
             isClickable = true
             isFocusable = true
@@ -1732,8 +1747,23 @@ class MainActivity : Activity() {
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
             )
             pageContainer.layout(0, 0, width, height)
-            val bitmap = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-            pageContainer.draw(Canvas(bitmap))
+            val previewWidth = width.coerceAtLeast(1)
+            val previewHeight = height.coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(previewWidth, previewHeight, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val wallpaper = try {
+                WallpaperManager.getInstance(this).drawable
+            } catch (_: Exception) {
+                null
+            }
+            if (wallpaper != null) {
+                canvas.drawColor(Color.BLACK)
+                wallpaper.setBounds(0, 0, previewWidth, previewHeight)
+                wallpaper.draw(canvas)
+            } else {
+                canvas.drawColor(NexisDesign.backgroundColor)
+            }
+            pageContainer.draw(canvas)
             bitmap
         } catch (_: Exception) {
             null
