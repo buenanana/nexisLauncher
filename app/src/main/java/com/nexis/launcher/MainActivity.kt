@@ -2102,7 +2102,11 @@ class MainActivity : Activity() {
                                     if (packageName.isNotBlank()) java.util.Collections.swap(packages, from, index)
                                     else packages.add(index.coerceAtMost(packages.size), packages.removeAt(from))
                                     settings.setFolderApps(folderId, packages.filter { it.isNotBlank() })
-                                    renderFolder()
+                                    // Rebuild after the drag callback has finished. Removing the
+                                    // drop target immediately can crash Android's drag dispatch.
+                                    workspace.post {
+                                        if (dialog.isShowing) renderFolder()
+                                    }
                                 }
                                 true
                             }
