@@ -1939,6 +1939,7 @@ class MainActivity : Activity() {
             .setNegativeButton("Close", null)
             .create()
         var editing = false
+        var refreshFolderAfterDrag = false
 
         fun renderFolder() {
             workspace.removeAllViews()
@@ -2102,11 +2103,9 @@ class MainActivity : Activity() {
                                     if (packageName.isNotBlank()) java.util.Collections.swap(packages, from, index)
                                     else packages.add(index.coerceAtMost(packages.size), packages.removeAt(from))
                                     settings.setFolderApps(folderId, packages.filter { it.isNotBlank() })
-                                    // Rebuild after the drag callback has finished. Removing the
-                                    // drop target immediately can crash Android's drag dispatch.
-                                    workspace.post {
-                                        if (dialog.isShowing) renderFolder()
-                                    }
+                                    // Wait until Android has finished dispatching the drag.
+                                    // Rebuilding the grid during DROP can invalidate its drop targets.
+                                    refreshFolderAfterDrag = true
                                 }
                                 true
                             }
@@ -2114,6 +2113,12 @@ class MainActivity : Activity() {
                                 background = if (editing) NexisDesign.interactiveSurface(
                                     this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall
                                 ) else ColorDrawable(Color.TRANSPARENT)
+                                if (refreshFolderAfterDrag) {
+                                    refreshFolderAfterDrag = false
+                                    workspace.post {
+                                        if (dialog.isShowing) renderFolder()
+                                    }
+                                }
                                 true
                             }
                             else -> true
