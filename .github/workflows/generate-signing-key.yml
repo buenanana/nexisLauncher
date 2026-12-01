@@ -1,0 +1,38 @@
+name: Generate Nexis Signing Key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate permanent signing keystore
+        env:
+          SIGNING_PASSWORD: ${{ secrets.NEXIS_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_PASSWORD" ]; then
+            echo "Add the NEXIS_SIGNING_PASSWORD repository secret before running this workflow."
+            exit 1
+          fi
+
+          keytool -genkeypair -v \
+            -keystore nexis-release.jks \
+            -storepass "$SIGNING_PASSWORD" \
+            -keypass "$SIGNING_PASSWORD" \
+            -alias nexis \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Nexis Launcher, OU=Android, O=Nexis, L=Unknown, ST=Unknown, C=US"
+
+          base64 -w 0 nexis-release.jks > nexis-keystore-base64.txt
+
+      - name: Upload signing key backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexis-Signing-Key-BACKUP
+          path: |
+            nexis-release.jks
+            nexis-keystore-base64.txt
+          retention-days: 7
