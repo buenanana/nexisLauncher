@@ -1626,40 +1626,32 @@ class MainActivity : Activity() {
             setPadding(dp(22), statusBarInset + dp(20), dp(22), navigationBarInset + dp(18))
         }
 
-        val heading = TextView(this).apply {
+        content.addView(TextView(this).apply {
             text = "Home screen"
             textSize = 25f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(textColor)
-        }
-        content.addView(heading)
-
-        val subtitle = TextView(this).apply {
-            text = "Swipe through your pages"
+        })
+        content.addView(TextView(this).apply {
+            text = "Your pages"
             textSize = 13f
             setTextColor(mutedColor)
-            setPadding(0, dp(4), 0, dp(10))
-        }
-        content.addView(subtitle)
+            setPadding(0, dp(4), 0, dp(14))
+        })
 
         pageEditorPreview = FrameLayout(this)
-        content.addView(
-            pageEditorPreview,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-        )
+        content.addView(pageEditorPreview, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
 
-        val defaultLabel = TextView(this).apply {
+        content.addView(TextView(this).apply {
             text = "DEFAULT HOME PAGE"
             textSize = 10f
             letterSpacing = 0.12f
             gravity = Gravity.CENTER
             setTextColor(mutedColor)
             setPadding(0, dp(8), 0, dp(5))
-        }
-        content.addView(defaultLabel)
-
+        })
         pageEditorIndicators = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -1671,7 +1663,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        fun addEditorAction(symbol: String, label: String, action: () -> Unit, emphasized: Boolean = false) {
+        fun addEditorAction(iconRes: Int, label: String, action: () -> Unit, emphasized: Boolean = false) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -1682,259 +1674,234 @@ class MainActivity : Activity() {
                     if (emphasized) NexisDesign.accentColor else NexisDesign.elevatedSurfaceColor,
                     NexisDesign.radiusMedium
                 )
-                setPadding(dp(4), dp(9), dp(4), dp(9))
+                setPadding(dp(4), dp(8), dp(4), dp(8))
                 setOnClickListener { action() }
             }
-            val glyph = TextView(this).apply {
-                text = symbol
-                textSize = 21f
-                gravity = Gravity.CENTER
-                setTextColor(if (emphasized) Color.WHITE else textColor)
+            val icon = ImageView(this).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(
+                    if (emphasized) Color.WHITE else textColor
+                )
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = label
             }
-            item.addView(glyph)
-            val name = TextView(this).apply {
+            item.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)))
+            item.addView(TextView(this).apply {
                 text = label
                 textSize = 11f
                 gravity = Gravity.CENTER
                 setTextColor(if (emphasized) Color.WHITE else mutedColor)
                 setPadding(0, dp(3), 0, 0)
-            }
-            item.addView(name)
+            })
             actions.addView(item, LinearLayout.LayoutParams(0, dp(62), 1f).apply {
                 setMargins(dp(4), 0, dp(4), 0)
             })
         }
 
-        addEditorAction("⚙", "Settings", {
+        addEditorAction(R.drawable.ic_settings, "Settings", {
             closeEditPanel()
             openSettings()
         })
-        addEditorAction("▦", "Widgets", {
+        addEditorAction(R.drawable.ic_widgets, "Widgets", {
             showWidgetPicker()
         })
-        addEditorAction("✓", "Done", {
+        addEditorAction(R.drawable.ic_done, "Done", {
             closeEditPanel()
         }, true)
 
         content.addView(actions)
-        editOverlay.addView(
-            content,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+        editOverlay.addView(content, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(editOverlay, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+    }
+
+    private fun captureHomePagePreview(page: Int): Bitmap? {
+        val originalPage = currentPage
+        val originalEditMode = editPanelOpen
+        return try {
+            editPanelOpen = false
+            currentPage = page
+            updatePage()
+            val width = pageContainer.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val height = pageContainer.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+            pageContainer.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
             )
-        )
-        renderPageEditor()
-        root.addView(
-            editOverlay,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
+            pageContainer.layout(0, 0, width, height)
+            val bitmap = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            pageContainer.draw(Canvas(bitmap))
+            bitmap
+        } catch (_: Exception) {
+            null
+        } finally {
+            currentPage = originalPage
+            editPanelOpen = originalEditMode
+            updatePage()
+        }
     }
 
     private fun renderPageEditor() {
-        if (!::pageEditorPreview.isInitialized) return
+        if (!::pageEditorPreview.isInitialized || !::pageEditorIndicators.isInitialized) return
         pageEditorPreview.removeAllViews()
+        pageEditorIndicators.removeAllViews()
 
         val pageCount = totalPages
         editorPage = editorPage.coerceIn(0, pageCount - 1)
-        pageEditorPageLabel = TextView(this).apply {
-            text = "PAGE ${editorPage + 1} OF $pageCount"
-            textSize = 10f
-            letterSpacing = 0.1f
-            setTextColor(mutedColor)
-            gravity = Gravity.CENTER
+        val strip = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false
+            setPadding(dp(2), dp(8), dp(18), dp(8))
         }
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(NexisDesign.surfaceColor, 26)
-            setPadding(dp(13), dp(13), dp(13), dp(13))
-            elevation = dp(8).toFloat()
-        }
-
-        val cardHeader = LinearLayout(this).apply {
+        val pages = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val pageName = TextView(this).apply {
-            text = "Page ${editorPage + 1}"
-            textSize = 13f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(textColor)
-        }
-        cardHeader.addView(pageName, LinearLayout.LayoutParams(0, dp(32), 1f))
-        if (pageCount > 1) {
-            val delete = TextView(this).apply {
-                text = "×"
-                textSize = 23f
-                gravity = Gravity.CENTER
-                setTextColor(mutedColor)
-                background = NexisDesign.interactiveSurface(
-                    this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall
-                )
+
+        repeat(pageCount) { index ->
+            val card = FrameLayout(this).apply {
+                background = rounded(NexisDesign.surfaceColor, 22)
+                clipToOutline = true
+                elevation = dp(if (index == editorPage) 7 else 2).toFloat()
+                isClickable = true
+                isFocusable = true
                 setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Delete Page ${editorPage + 1}?")
-                        .setMessage("Apps and widgets on this page will be removed.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Delete") { _, _ ->
-                            val removed = editorPage
-                            val oldDefault = settings.getDefaultHomePage()
-                            settings.removePage(removed)
-                            val newDefault = when {
-                                oldDefault == removed -> 0
-                                oldDefault > removed -> oldDefault - 1
-                                else -> oldDefault
-                            }.coerceIn(0, totalPages - 1)
-                            settings.setDefaultHomePage(newDefault)
-                            editorPage = editorPage.coerceAtMost(totalPages - 1)
-                            renderPageEditor()
-                        }
-                        .showNexis()
+                    editorPage = index
+                    renderPageEditor()
                 }
             }
-            cardHeader.addView(delete, LinearLayout.LayoutParams(dp(34), dp(32)))
-        }
-        card.addView(cardHeader)
-
-        val fauxClock = TextView(this).apply {
-            text = "9:41"
-            textSize = 30f
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            setTextColor(textColor)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(9), 0, dp(1))
-        }
-        card.addView(fauxClock)
-        val fauxDate = TextView(this).apply {
-            text = "Tuesday, December 1"
-            textSize = 8f
-            gravity = Gravity.CENTER
-            setTextColor(mutedColor)
-            setPadding(0, 0, 0, dp(12))
-        }
-        card.addView(fauxDate)
-
-        val columns = settings.getHomeGridColumns()
-        val rows = settings.getHomeGridRows()
-        val capacity = columns * rows
-        val slots = settings.getHomeShortcutGrid(editorPage, capacity)
-        val grid = GridLayout(this).apply {
-            columnCount = columns
-            rowCount = rows
-            useDefaultMargins = false
-            alignmentMode = GridLayout.ALIGN_BOUNDS
-        }
-        slots.take(capacity).forEachIndexed { index, packageName ->
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(1), dp(2), dp(1), dp(2))
-            }
-            val icon = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                if (packageName.startsWith("folder:")) {
-                    setImageDrawable(null)
-                    contentDescription = "Folder"
-                } else if (packageName.isNotBlank()) {
-                    val info = apps.firstOrNull { it.activityInfo.packageName == packageName }
-                    if (info != null) setImageDrawable(appIcon(info))
-                    contentDescription = packageName
-                }
-            }
-            if (packageName.isNotBlank()) {
-                cell.addView(icon, LinearLayout.LayoutParams(dp(27), dp(27)))
+            val preview = captureHomePagePreview(index)
+            if (preview != null) {
+                card.addView(ImageView(this).apply {
+                    setImageBitmap(preview)
+                    scaleType = ImageView.ScaleType.FIT_XY
+                    contentDescription = "Preview of home page ${index + 1}"
+                }, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ))
             } else {
-                val placeholder = View(this).apply {
-                    background = rounded(Color.argb(35, Color.red(textColor), Color.green(textColor), Color.blue(textColor)), 9)
+                card.addView(TextView(this).apply {
+                    text = "Page ${index + 1}"
+                    gravity = Gravity.CENTER
+                    setTextColor(mutedColor)
+                }, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+            }
+
+            if (index == editorPage) {
+                card.foreground = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(2), NexisDesign.accentColor)
+                    cornerRadius = dp(22).toFloat()
                 }
-                cell.addView(placeholder, LinearLayout.LayoutParams(dp(22), dp(22)))
             }
-            val label = TextView(this).apply {
-                text = when {
-                    packageName.isBlank() -> ""
-                    packageName.startsWith("folder:") -> "Folder"
-                    else -> apps.firstOrNull { it.activityInfo.packageName == packageName }?.let { appLabel(it) }?.take(10).orEmpty()
-                }
-                textSize = 7f
-                gravity = Gravity.CENTER
-                setTextColor(mutedColor)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, dp(2), 0, 0)
-            }
-            cell.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(12)))
-            val params = GridLayout.LayoutParams(
-                GridLayout.spec(index / columns, 1f),
-                GridLayout.spec(index % columns, 1f)
-            ).apply {
-                width = 0
-                height = 0
-                setMargins(dp(2), dp(2), dp(2), dp(2))
-            }
-            grid.addView(cell, params)
-        }
-        card.addView(grid, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
 
-        val cardFooter = TextView(this).apply {
-            text = "nexis"
-            textSize = 9f
-            letterSpacing = 0.16f
-            gravity = Gravity.CENTER
-            setTextColor(mutedColor)
-            setPadding(0, dp(8), 0, 0)
-        }
-        card.addView(cardFooter)
-
-        val cardParams = FrameLayout.LayoutParams(dp(264), dp(410), Gravity.CENTER)
-        pageEditorPreview.addView(card, cardParams)
-        pageEditorPreview.addView(
-            pageEditorPageLabel,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(24), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        )
-
-        pageEditorPreview.setOnTouchListener(object : View.OnTouchListener {
-            private var downX = 0f
-            override fun onTouch(view: View, event: MotionEvent): Boolean {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        downX = event.x
-                        return true
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        val delta = event.x - downX
-                        if (abs(delta) > dp(42)) {
-                            if (delta < 0) {
-                                if (editorPage < totalPages - 1) {
-                                    editorPage++
-                                } else if (totalPages < 10) {
-                                    settings.setPageCount(totalPages + 1)
-                                    editorPage = totalPages - 1
-                                } else {
-                                    Toast.makeText(this@MainActivity, "You can have up to 10 pages", Toast.LENGTH_SHORT).show()
-                                }
-                            } else if (editorPage > 0) {
-                                editorPage--
+            if (pageCount > 1) {
+                val delete = ImageView(this).apply {
+                    setImageResource(R.drawable.ic_remove_app)
+                    imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    background = rounded(Color.argb(210, 40, 43, 50), 18)
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    contentDescription = "Delete page ${index + 1}"
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Delete Page ${index + 1}?")
+                            .setMessage("Apps and widgets on this page will be removed.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Delete") { _, _ ->
+                                val oldDefault = settings.getDefaultHomePage()
+                                settings.removePage(index)
+                                val newDefault = when {
+                                    oldDefault == index -> 0
+                                    oldDefault > index -> oldDefault - 1
+                                    else -> oldDefault
+                                }.coerceIn(0, totalPages - 1)
+                                settings.setDefaultHomePage(newDefault)
+                                editorPage = editorPage.coerceAtMost(totalPages - 1)
+                                renderPageEditor()
                             }
-                            renderPageEditor()
-                        }
-                        return true
+                            .showNexis()
                     }
-                    MotionEvent.ACTION_CANCEL -> return true
                 }
-                return true
+                card.addView(delete, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.TOP or Gravity.END).apply {
+                    setMargins(0, dp(8), dp(8), 0)
+                })
             }
+
+            val pageTag = TextView(this).apply {
+                text = "PAGE ${index + 1}"
+                textSize = 9f
+                letterSpacing = 0.08f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.argb(165, 20, 23, 29))
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+            }
+            card.addView(pageTag, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply { bottomMargin = dp(8) })
+
+            pages.addView(card, LinearLayout.LayoutParams(dp(190), dp(340)).apply {
+                setMargins(dp(5), dp(4), dp(11), dp(4))
+            })
+        }
+
+        val addPage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = NexisDesign.interactiveSurface(
+                this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusLarge
+            )
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Add page"
+            setOnClickListener {
+                if (totalPages >= 10) {
+                    Toast.makeText(this@MainActivity, "You can have up to 10 pages", Toast.LENGTH_SHORT).show()
+                } else {
+                    settings.setPageCount(totalPages + 1)
+                    editorPage = totalPages - 1
+                    renderPageEditor()
+                }
+            }
+        }
+        val addIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_add)
+            imageTintList = android.content.res.ColorStateList.valueOf(textColor)
+            contentDescription = "Add page"
+        }
+        addPage.addView(addIcon, LinearLayout.LayoutParams(dp(34), dp(34)))
+        addPage.addView(TextView(this).apply {
+            text = "Add page"
+            textSize = 12f
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, 0)
+        })
+        pages.addView(addPage, LinearLayout.LayoutParams(dp(130), dp(340)).apply {
+            setMargins(dp(2), dp(4), dp(5), dp(4))
         })
 
-        pageEditorIndicators.removeAllViews()
+        strip.addView(pages, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        pageEditorPreview.addView(strip, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        strip.post {
+            val target = pages.getChildAt(editorPage)
+            if (target != null) strip.smoothScrollTo((target.left - dp(2)).coerceAtLeast(0), 0)
+        }
+
         val defaultPage = settings.getDefaultHomePage().coerceIn(0, totalPages - 1)
         repeat(totalPages) { index ->
-            val dot = TextView(this).apply {
+            val indicator = TextView(this).apply {
                 text = if (index == defaultPage) "●" else "○"
                 textSize = 17f
                 gravity = Gravity.CENTER
@@ -1946,7 +1913,7 @@ class MainActivity : Activity() {
                     renderPageEditor()
                 }
             }
-            pageEditorIndicators.addView(dot)
+            pageEditorIndicators.addView(indicator)
         }
     }
 
@@ -2126,6 +2093,7 @@ class MainActivity : Activity() {
         editOverlay.alpha = 0f
         editOverlay.translationY = dp(18).toFloat()
 
+        editOverlay.post { renderPageEditor() }
         NexisMotion.enter(editOverlay, NexisMotion.Component.OVERLAY)
             .alpha(1f)
             .translationY(0f)
