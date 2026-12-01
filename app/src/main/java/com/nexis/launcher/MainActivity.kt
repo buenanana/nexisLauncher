@@ -1929,7 +1929,7 @@ class MainActivity : Activity() {
         )
         val folderPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(12))
+            setPadding(dp(20), dp(18), dp(20), dp(18))
             background = IconShapeMask.shapeBackground(
                 folderSurfaceColor,
                 settings.getIconShape(),
@@ -2027,7 +2027,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            header.addView(title, LinearLayout.LayoutParams(0, dp(44), 1f))
+            header.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
 
             fun headerAction(label: String, action: () -> Unit, emphasized: Boolean = false, iconRes: Int? = null) {
                 val button = TextView(this).apply {
@@ -2086,12 +2086,12 @@ class MainActivity : Activity() {
 
             workspace.addView(header)
             val subtitle = TextView(this).apply {
-                text = if (editing) "Drag to rearrange · Drop below to move out" else " "
+                text = "Drag apps to rearrange · Drop below to move out"
                 textSize = 11f
                 setTextColor(mutedColor)
                 setPadding(0, dp(2), 0, dp(8))
             }
-            workspace.addView(subtitle)
+            if (editing) workspace.addView(subtitle)
 
             if (editing) {
                 val tools = LinearLayout(this).apply {
@@ -2341,7 +2341,7 @@ class MainActivity : Activity() {
                         val item = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER
-                            setPadding(dp(3), dp(5), dp(3), dp(5))
+                            setPadding(dp(4), dp(6), dp(4), dp(6))
                             isClickable = !editing
                             isFocusable = true
                             setOnClickListener { if (!editing) launchApp(info) }
@@ -2350,15 +2350,15 @@ class MainActivity : Activity() {
                                 true
                             }
                         }
-                        item.addView(createAppIcon(info), LinearLayout.LayoutParams(dp(44), dp(44)))
+                        item.addView(createAppIcon(info), LinearLayout.LayoutParams(dp(48), dp(48)))
                         item.addView(TextView(this).apply {
                             text = info.loadLabel(packageManager).toString()
-                            textSize = 10f
+                            textSize = 11f
                             setTextColor(textColor)
                             gravity = Gravity.CENTER
                             maxLines = 2
                             ellipsize = TextUtils.TruncateAt.END
-                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)))
+                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
                         cell.addView(item, FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                         ))
@@ -2393,8 +2393,8 @@ class MainActivity : Activity() {
                     GridLayout.spec(index % columns, 1f)
                 ).apply {
                     width = 0
-                    height = dp(88)
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                    height = dp(104)
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
                 })
             }
             workspace.addView(ScrollView(this).apply {
@@ -2402,14 +2402,14 @@ class MainActivity : Activity() {
                 addView(grid)
             }, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp((rows * 94).coerceAtMost(470))
+                dp((rows * 110).coerceAtMost(550))
             ))
         }
 
         dialog.setOnShowListener {
             NexisDesign.styleDialog(this, dialog)
             dialog.window?.setLayout(
-                (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+                (resources.displayMetrics.widthPixels * 0.94f).toInt(),
                 WindowManager.LayoutParams.WRAP_CONTENT
             )
         }
