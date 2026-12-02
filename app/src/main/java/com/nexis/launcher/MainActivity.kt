@@ -1389,7 +1389,8 @@ class MainActivity : Activity() {
                     val item = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
-                        setPadding(dp(2), dp(4), dp(2), dp(4))
+                        // Preserve room for the icon label inside the fixed-height grid row.
+                        setPadding(dp(2), 0, dp(2), 0)
                         isClickable = true
                         isFocusable = true
                         setOnClickListener {
