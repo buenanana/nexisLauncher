@@ -1333,7 +1333,7 @@ class MainActivity : Activity() {
                             previewRadius,
                             resources.displayMetrics.density
                         )
-                        setPadding(dp(4), dp(4), dp(4), dp(4))
+                        setPadding(dp(5), dp(5), dp(5), dp(5))
                     }
                     val previewApps = settings.getFolderApps(folderId).take(
                         if (previewStyle == 2) 1 else if (previewStyle == 1) 9 else 4
@@ -1342,14 +1342,15 @@ class MainActivity : Activity() {
                         val appInfo = apps.firstOrNull { it.activityInfo.packageName == appPackage }
                         val previewIcon = if (appInfo != null) createAppIcon(appInfo) else ImageView(this)
                         previewIcon.scaleType = ImageView.ScaleType.FIT_CENTER
-                        val iconSize = if (previewStyle == 1) 14 else if (previewStyle == 2) 38 else 23
+                        val iconSize = if (previewStyle == 1) 16 else if (previewStyle == 2) 38 else 24
                         preview.addView(previewIcon, GridLayout.LayoutParams().apply {
                             width = dp(iconSize)
                             height = dp(iconSize)
-                            setMargins(dp(1), dp(1), dp(1), dp(1))
+                            setMargins(dp(2), dp(2), dp(2), dp(2))
+                            setGravity(Gravity.CENTER)
                         })
                     }
-                    folderItem.addView(preview, LinearLayout.LayoutParams(dp(56), dp(56)))
+                    folderItem.addView(preview, LinearLayout.LayoutParams(dp(60), dp(60)))
                     val folderLabel = TextView(this).apply {
                         text = settings.getFolderName(folderId)
                         textSize = settings.getHomeLabelSize().toFloat()
@@ -2715,6 +2716,12 @@ class MainActivity : Activity() {
         renderFolder()
         dialog.setOnShowListener {
             NexisDesign.styleDialog(this, dialog)
+            dialog.window?.let { window ->
+                window.setDimAmount(0.34f)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    window.setBackgroundBlurRadius(dp(24))
+                }
+            }
             dialog.window?.setLayout(
                 minOf(dp(380), resources.displayMetrics.widthPixels - dp(32)),
                 WindowManager.LayoutParams.WRAP_CONTENT
