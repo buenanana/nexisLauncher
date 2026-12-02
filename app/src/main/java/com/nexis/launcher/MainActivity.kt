@@ -130,6 +130,9 @@ class MainActivity : Activity() {
     private var drawerGestureActive = false
     private var homeDrawerGestureIntent = false
     private var activeHomeDragView: View? = null
+    private var activeHomeDragPackage: String? = null
+    private var activeHomeDragSourcePage = -1
+    private var dragEdgeSwitchTask: Runnable? = null
 
     private val animationDuration = NexisMotion.durationMedium
 
@@ -1403,6 +1406,12 @@ class MainActivity : Activity() {
             cell.setOnDragListener { _, event ->
                 when (event.action) {
                     android.view.DragEvent.ACTION_DRAG_STARTED -> true
+                    android.view.DragEvent.ACTION_DRAG_LOCATION -> {
+                        val location = IntArray(2)
+                        cell.getLocationOnScreen(location)
+                        handleHomeDragEdge(location[0] + event.x)
+                        true
+                    }
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
                         cell.background = gridCellBackground(true)
                         val dragged = event.clipData?.getItemAt(0)?.text?.toString().orEmpty()
@@ -1463,7 +1472,32 @@ class MainActivity : Activity() {
                         val draggedPackage = event.clipData
                             .getItemAt(0).text?.toString().orEmpty()
                         val source = slots.indexOf(draggedPackage)
-                        if (source < 0 && draggedPackage.isNotBlank() &&
+                        val crossPageSource = activeHomeDragSourcePage
+                        if (activeHomeDragPackage == draggedPackage &&
+                            crossPageSource >= 0 && crossPageSource != currentPage &&
+                            !draggedPackage.startsWith("folder:")
+                        ) {
+                            val sourceSlots = settings.getHomeShortcutGrid(crossPageSource, 64)
+                            val originalIndex = sourceSlots.indexOf(draggedPackage)
+                            if (originalIndex >= 0) {
+                                val destinationPackage = slots[index]
+                                when {
+                                    destinationPackage.isBlank() -> slots[index] = draggedPackage
+                                    destinationPackage.startsWith("folder:") ->
+                                        settings.addToFolder(destinationPackage.substringAfter(":"), draggedPackage)
+                                    destinationPackage != draggedPackage -> {
+                                        val folderId = settings.createFolder(currentPage, draggedPackage, destinationPackage)
+                                        if (folderId != null) slots[index] = "folder:$folderId"
+                                    }
+                                }
+                                if (slots[index].isNotBlank() || destinationPackage.startsWith("folder:")) {
+                                    sourceSlots[originalIndex] = ""
+                                    settings.setHomeShortcutGrid(crossPageSource, sourceSlots, 64)
+                                    settings.setHomeShortcutGrid(currentPage, slots, 64)
+                                    updatePage()
+                                }
+                            }
+                        } else if (source < 0 && draggedPackage.isNotBlank() &&
                             !draggedPackage.startsWith("folder:") &&
                             apps.any { it.activityInfo.packageName == draggedPackage }
                         ) {
@@ -1545,6 +1579,12 @@ class MainActivity : Activity() {
             when (event.action) {
                 android.view.DragEvent.ACTION_DRAG_STARTED -> {
                     removeTarget.visibility = View.VISIBLE
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_LOCATION -> {
+                    val location = IntArray(2)
+                    grid.getLocationOnScreen(location)
+                    handleHomeDragEdge(location[0] + event.x)
                     true
                 }
                 android.view.DragEvent.ACTION_DRAG_ENDED -> {
@@ -3721,6 +3761,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun cancelDragEdgeSwitch() {
+        dragEdgeSwitchTask?.let(mainHandler::removeCallbacks)
+        dragEdgeSwitchTask = null
+    }
+
+    private fun handleHomeDragEdge(screenX: Float) {
+        val packageName = activeHomeDragPackage ?: return
+        val edgeSize = dp(42).toFloat()
+        val screenWidth = resources.displayMetrics.widthPixels.toFloat()
+        val direction = when {
+            screenX < edgeSize && currentPage > 0 -> -1
+            screenX > screenWidth - edgeSize && currentPage < totalPages - 1 -> 1
+            else -> 0
+        }
+        if (direction == 0) {
+            cancelDragEdgeSwitch()
+            return
+        }
+        if (dragEdgeSwitchTask != null) return
+        val task = Runnable {
+            dragEdgeSwitchTask = null
+            if (activeHomeDragPackage != packageName) return@Runnable
+            val nextPage = currentPage + direction
+            if (nextPage !in 0 until totalPages) return@Runnable
+            currentPage = nextPage
+            settings.setCurrentPage(currentPage)
+            updatePage()
+        }
+        dragEdgeSwitchTask = task
+        mainHandler.postDelayed(task, 650L)
+    }
+
     private fun startHomeShortcutDrag(source: View, packageName: String): Boolean {
         val clip = ClipData.newPlainText("nexis-shortcut", packageName)
         val started = source.startDragAndDrop(
@@ -3730,6 +3802,8 @@ class MainActivity : Activity() {
             0
         )
         if (started) {
+            activeHomeDragPackage = packageName
+            activeHomeDragSourcePage = currentPage
             activeHomeDragView = source
             source.parent?.let { parent ->
                 if (parent is View) parent.background = gridCellBackground(true)
@@ -3753,6 +3827,9 @@ class MainActivity : Activity() {
             (source.parent as? View)?.background = gridCellBackground()
         }
         activeHomeDragView = null
+        activeHomeDragPackage = null
+        activeHomeDragSourcePage = -1
+        cancelDragEdgeSwitch()
     }
 
     private fun attachAppPressHandling(view: View, info: ResolveInfo, fromHome: Boolean) {
