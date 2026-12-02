@@ -133,6 +133,7 @@ class MainActivity : Activity() {
     private var activeHomeDragPackage: String? = null
     private var activeHomeDragSourcePage = -1
     private var activeHomeDragWidgetId: Int? = null
+    private var widgetResizeModeId: Int? = null
     private var activeHomeWidgetDragView: View? = null
     private var dragEdgeSwitchTask: Runnable? = null
 
@@ -1309,6 +1310,11 @@ class MainActivity : Activity() {
                         isClickable = true
                         isFocusable = true
                         setOnClickListener {
+                            if (widgetResizeModeId != null) {
+                                widgetResizeModeId = null
+                                updatePage()
+                                return@setOnClickListener
+                            }
                             if (editPanelOpen) {
                                 showShortcutOptions(packageName)
                             } else {
@@ -2958,6 +2964,11 @@ class MainActivity : Activity() {
             try {
                 val hostView = appWidgetHost.createView(this, widgetId, info)
                 hostView.setAppWidget(widgetId, info)
+                hostView.isLongClickable = true
+                hostView.setOnLongClickListener {
+                    widgetResizeModeId = null
+                    startHomeWidgetDrag(wrapper, widgetId)
+                }
                 wrapper.addView(hostView, FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                 ))
@@ -2971,52 +2982,21 @@ class MainActivity : Activity() {
                 ))
             }
 
-            if (editPanelOpen) {
-                val header = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall)
-                    elevation = dp(4).toFloat()
-                }
-                val moveHandle = TextView(this).apply {
-                    text = "⠿  ${info.loadLabel(packageManager)}  ·  Drag to move"
-                    textSize = 11f
-                    setTextColor(Color.WHITE)
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(10), 0, dp(6), 0)
-                    isClickable = true
-                    background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall)
-                }
-                header.addView(moveHandle, LinearLayout.LayoutParams(0, dp(38), 1f))
-                val remove = ImageView(this).apply {
-                    setImageResource(R.drawable.ic_remove_app)
-                    imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-                    background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.dangerColor, NexisDesign.radiusSmall, Color.argb(70, 255, 255, 255))
-                    setPadding(dp(9), dp(8), dp(9), dp(8))
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    isClickable = true
-                    isFocusable = true
-                    contentDescription = "Remove widget"
-                    setOnClickListener { showWidgetOptions(widgetId) }
-                }
-                header.addView(remove, LinearLayout.LayoutParams(dp(40), dp(38)))
-                wrapper.addView(header, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(38), Gravity.TOP
-                ))
-
-                moveHandle.setOnLongClickListener {
-                    startHomeWidgetDrag(wrapper, widgetId)
-                }
-
+            wrapper.isLongClickable = true
+            wrapper.setOnLongClickListener {
+                widgetResizeModeId = null
+                startHomeWidgetDrag(wrapper, widgetId)
+            }
+            if (widgetResizeModeId == widgetId) {
                 fun addResizeHandle(handleGravity: Int, edge: String) {
                     val handle = View(this).apply {
-                        background = rounded(NexisDesign.handleColor, NexisDesign.radiusMedium)
+                        background = rounded(NexisDesign.handleColor, 8)
                         elevation = dp(7).toFloat()
                         contentDescription = "Resize widget $edge edge"
                     }
                     val handleParams = if (edge == "left" || edge == "right")
-                        FrameLayout.LayoutParams(dp(42), dp(76), handleGravity)
-                    else FrameLayout.LayoutParams(dp(68), dp(34), handleGravity)
+                        FrameLayout.LayoutParams(dp(16), dp(16), handleGravity)
+                    else FrameLayout.LayoutParams(dp(16), dp(16), handleGravity)
                     wrapper.addView(handle, handleParams)
                     handle.setOnTouchListener(object : View.OnTouchListener {
                         var downX = 0f
@@ -3832,6 +3812,7 @@ class MainActivity : Activity() {
             0
         )
         if (started) {
+            widgetResizeModeId = null
             activeHomeDragPackage = null
             activeHomeDragWidgetId = widgetId
             activeHomeDragSourcePage = currentPage
@@ -3882,6 +3863,7 @@ class MainActivity : Activity() {
             settings.setWidgetIds(currentPage, destinationIds)
         }
         settings.setWidgetGridLayout(widgetId, best.first, best.second, spanColumns, spanRows)
+        widgetResizeModeId = widgetId
         updatePage()
     }
 
