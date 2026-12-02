@@ -2410,6 +2410,37 @@ class MainActivity : Activity() {
             }
         var editing = false
         var refreshFolderAfterDrag = false
+        var renamingFolder = false
+        var renameInput: EditText? = null
+        var renderFolderContent: (() -> Unit)? = null
+
+        fun finishFolderRename(save: Boolean) {
+            val input = renameInput
+            if (save && input != null) {
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) settings.setFolderName(folderId, name)
+            }
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            input?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
+            renameInput = null
+            renamingFolder = false
+            renderFolderContent?.invoke()
+            updatePage()
+        }
+
+        fun beginFolderRename() {
+            if (renamingFolder) return
+            renamingFolder = true
+            renderFolderContent?.invoke()
+            renameInput?.let { input ->
+                input.requestFocus()
+                input.setSelection(input.text.length)
+                input.post {
+                    (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                        .showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+        }
 
         fun renderFolder() {
             workspace.removeAllViews()
@@ -2417,13 +2448,58 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val title = NexisDesign.text(
-                this, settings.getFolderName(folderId), 19f, textColor, true
-            ).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
+            val title: View = if (renamingFolder) {
+                EditText(this).apply {
+                    renameInput = this
+                    setText(settings.getFolderName(folderId))
+                    setSingleLine(true)
+                    textSize = 18f
+                    setTextColor(textColor)
+                    setHintTextColor(mutedColor)
+                    imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                    NexisDesign.styleInput(this@MainActivity, this)
+                    setOnEditorActionListener { _, actionId, _ ->
+                        if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                            finishFolderRename(true)
+                            true
+                        } else false
+                    }
+                }
+            } else {
+                NexisDesign.text(
+                    this, settings.getFolderName(folderId), 19f, textColor, true
+                ).apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setOnClickListener { beginFolderRename() }
+                    contentDescription = "Rename folder"
+                }
             }
             header.addView(title, LinearLayout.LayoutParams(0, dp(44), 1f))
+            if (renamingFolder) {
+                val saveRename = TextView(this).apply {
+                    text = "Save"
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setTextColor(NexisDesign.accentColor)
+                    setPadding(dp(8), 0, dp(8), 0)
+                    setOnClickListener { finishFolderRename(true) }
+                }
+                val cancelRename = TextView(this).apply {
+                    text = "Cancel"
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setTextColor(mutedColor)
+                    setPadding(dp(6), 0, dp(6), 0)
+                    setOnClickListener { finishFolderRename(false) }
+                }
+                header.addView(saveRename, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
+                ))
+                header.addView(cancelRename, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
+                ))
+            }
 
             val more = TextView(this).apply {
                 text = "⋮"
@@ -2437,22 +2513,7 @@ class MainActivity : Activity() {
                 setOnClickListener { anchor ->
                     val menu = android.widget.PopupMenu(this@MainActivity, anchor)
                     menu.menu.add("Rename folder").setOnMenuItemClickListener {
-                        val input = EditText(this@MainActivity).apply {
-                            setText(settings.getFolderName(folderId))
-                            setSingleLine(true)
-                            NexisDesign.styleInput(this@MainActivity, this)
-                        }
-                        AlertDialog.Builder(this@MainActivity)
-                            .setTitle("Rename folder")
-                            .setView(input)
-                            .setPositiveButton("Save") { _, _ ->
-                                val name = input.text.toString().trim()
-                                if (name.isNotEmpty()) settings.setFolderName(folderId, name)
-                                renderFolder()
-                                updatePage()
-                            }
-                            .setNegativeButton("Cancel", null)
-                            .showNexis()
+                        beginFolderRename()
                         true
                     }
                     menu.menu.add("Add apps").setOnMenuItemClickListener {
@@ -2737,6 +2798,7 @@ class MainActivity : Activity() {
             }
         }
         dialog.setOnDismissListener { pageContainer.setOnDragListener(null) }
+        renderFolderContent = { renderFolder() }
         renderFolder()
         dialog.setOnShowListener {
             NexisDesign.styleDialog(this, dialog)
