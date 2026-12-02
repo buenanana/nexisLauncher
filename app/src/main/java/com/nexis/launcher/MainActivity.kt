@@ -158,7 +158,7 @@ class MainActivity : Activity() {
         val icon = customIcon ?: iconPackManager.getIcon(info)
             ?: appPresentation[info.activityInfo.packageName]?.iconState
                 ?.newDrawable(resources)?.mutate()
-            ?: info.loadIcon(this@MainActivity)
+            ?: info.loadIcon(packageManager)
 
         if (settings.isMonochromeIconsEnabled()) {
             val grayscale = ColorMatrix().apply { setSaturation(0f) }
@@ -2508,7 +2508,6 @@ class MainActivity : Activity() {
                 if (remaining.size <= 1) {
                     if (folderIndex >= 0) slots[folderIndex] = remaining.firstOrNull().orEmpty()
                     settings.deleteFolder(folderId)
-                    pickerDialog?.dismiss()
                 } else {
                     settings.setFolderApps(folderId, remaining)
                     renderFolder()
@@ -2889,7 +2888,7 @@ class MainActivity : Activity() {
                     contentDescription = "${info.loadLabel(packageManager)} preview"
                 } else {
                     try {
-                        setImageDrawable(info.loadIcon(packageManager))
+                        setImageDrawable(info.loadIcon(this@MainActivity, resources.displayMetrics.densityDpi))
                     } catch (_: Exception) {
                         setImageDrawable(null)
                     }
@@ -2933,7 +2932,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 setPadding(dp(8), dp(9), dp(8), dp(9))
                 setOnClickListener {
-                    dialog.dismiss()
+                    pickerDialog?.dismiss()
                     beginWidgetBinding(info)
                 }
             }
@@ -2997,7 +2996,7 @@ class MainActivity : Activity() {
                 }
                 val appIcon = ImageView(this).apply {
                     try { setImageDrawable(packageManager.getApplicationIcon(packageName)) }
-                    catch (_: Exception) { setImageDrawable(items.first().loadIcon(this@MainActivity)) }
+                    catch (_: Exception) { setImageDrawable(items.first().loadIcon(this@MainActivity, resources.displayMetrics.densityDpi)) }
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 }
                 header.addView(appIcon, LinearLayout.LayoutParams(dp(34), dp(34)))
