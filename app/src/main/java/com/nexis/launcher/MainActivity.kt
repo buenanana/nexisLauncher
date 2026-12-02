@@ -664,7 +664,6 @@ class MainActivity : Activity() {
                                 )
                                 appWidgetHost.deleteAppWidgetId(widgetId)
                                 widgetResizeModeId = null
-                                updatePage()
                             }
                         } else if (insidePage) {
                             val grid = pageContainer.getChildAt(0) as? GridLayout
@@ -673,6 +672,11 @@ class MainActivity : Activity() {
                                 handleHomeWidgetDrop(widgetId, position.first, position.second)
                             }
                         }
+                        // A successful drop must clean up immediately; don't rely solely
+                        // on ACTION_DRAG_ENDED to hide the remove target and restore state.
+                        clearWidgetDropPreview()
+                        finishHomeShortcutDrag()
+                        updatePage()
                     }
                     true
                 }
@@ -4033,7 +4037,6 @@ class MainActivity : Activity() {
         }
         settings.setWidgetGridLayout(widgetId, best.first, best.second, spanColumns, spanRows)
         widgetResizeModeId = widgetId
-        updatePage()
     }
 
     private fun finishHomeShortcutDrag() {
@@ -4378,9 +4381,9 @@ class MainActivity : Activity() {
                     val selectedWidget = findViewWithTag<View>("nexis-widget-$selectedWidgetId")
                     val bounds = android.graphics.Rect()
                     if (selectedWidget != null) {
+                        selectedWidget.getDrawingRect(bounds)
                         offsetDescendantRectToMyCoords(selectedWidget, bounds)
-                        // Resize handles sit on the widget edges. Include a small touch
-                        // margin so their DOWN events cannot dismiss resize mode first.
+                        // Include the widget and its edge handles in the resize-mode hit area.
                         bounds.inset(-dp(20), -dp(20))
                     }
                     if (selectedWidget == null || !bounds.contains(event.x.toInt(), event.y.toInt())) {
