@@ -2453,11 +2453,21 @@ class MainActivity : Activity() {
                     renameInput = this
                     setText(settings.getFolderName(folderId))
                     setSingleLine(true)
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    isCursorVisible = true
                     textSize = 18f
                     setTextColor(textColor)
                     setHintTextColor(mutedColor)
                     imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
                     NexisDesign.styleInput(this@MainActivity, this)
+                    setOnClickListener {
+                        requestFocus()
+                        post {
+                            (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                                .showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                        }
+                    }
                     setOnEditorActionListener { _, actionId, _ ->
                         if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
                             finishFolderRename(true)
@@ -2814,10 +2824,16 @@ class MainActivity : Activity() {
             )
         }
         dialog.show()
-        dialog.window?.setLayout(
-            minOf(dp(380), resources.displayMetrics.widthPixels - dp(32)),
-            WindowManager.LayoutParams.WRAP_CONTENT
-        )
+        dialog.window?.let { window ->
+            window.setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            )
+            window.setLayout(
+                minOf(dp(380), resources.displayMetrics.widthPixels - dp(32)),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+        }
     }
 
     private fun showFolderGridSettings(folderId: String) {
