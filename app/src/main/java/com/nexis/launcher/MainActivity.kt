@@ -1924,7 +1924,7 @@ class MainActivity : Activity() {
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Delete") { _, _ ->
                                 val oldDefault = settings.getDefaultHomePage()
-                                settings.removePage(index)
+                                settings.removePage(index).forEach { appWidgetHost.deleteAppWidgetId(it) }
                                 val newDefault = when {
                                     oldDefault == index -> 0
                                     oldDefault > index -> oldDefault - 1
@@ -2964,11 +2964,7 @@ class MainActivity : Activity() {
             try {
                 val hostView = appWidgetHost.createView(this, widgetId, info)
                 hostView.setAppWidget(widgetId, info)
-                hostView.isLongClickable = true
-                hostView.setOnLongClickListener {
-                    widgetResizeModeId = null
-                    startHomeWidgetDrag(wrapper, widgetId)
-                }
+                attachWidgetDragListeners(hostView, wrapper, widgetId)
                 wrapper.addView(hostView, FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                 ))
@@ -2982,11 +2978,7 @@ class MainActivity : Activity() {
                 ))
             }
 
-            wrapper.isLongClickable = true
-            wrapper.setOnLongClickListener {
-                widgetResizeModeId = null
-                startHomeWidgetDrag(wrapper, widgetId)
-            }
+            attachWidgetDragListeners(wrapper, wrapper, widgetId)
             if (widgetResizeModeId == widgetId) {
                 fun addResizeHandle(handleGravity: Int, edge: String) {
                     val handle = View(this).apply {
@@ -3178,7 +3170,7 @@ class MainActivity : Activity() {
                         .setMessage("Shortcuts on this page will be removed.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Delete") { _, _ ->
-                            settings.removePage(currentPage)
+                            settings.removePage(currentPage).forEach { appWidgetHost.deleteAppWidgetId(it) }
                             currentPage = currentPage.coerceAtMost(totalPages - 1)
                             settings.setCurrentPage(currentPage)
                             updatePage()
@@ -3801,6 +3793,19 @@ class MainActivity : Activity() {
                 .start()
         }
         return started
+    }
+
+    private fun attachWidgetDragListeners(view: View, dragSource: View, widgetId: Int) {
+        view.isLongClickable = true
+        view.setOnLongClickListener {
+            widgetResizeModeId = null
+            startHomeWidgetDrag(dragSource, widgetId)
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                attachWidgetDragListeners(view.getChildAt(index), dragSource, widgetId)
+            }
+        }
     }
 
     private fun startHomeWidgetDrag(source: View, widgetId: Int): Boolean {

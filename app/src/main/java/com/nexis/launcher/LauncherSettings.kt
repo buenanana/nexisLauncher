@@ -64,22 +64,26 @@ class LauncherSettings(context: Context) {
             .apply()
     }
 
-    fun removePage(page: Int) {
+    fun removePage(page: Int): List<Int> {
         val count = getPageCount()
-        if (count <= 1 || page !in 0 until count) return
+        if (count <= 1 || page !in 0 until count) return emptyList()
 
+        val removedWidgetIds = getWidgetIds(page)
         val editor = preferences.edit()
         for (index in page until count - 1) {
-            val nextPage = preferences.getString("home_shortcuts_${index + 1}", null)
-            if (nextPage == null) {
-                editor.remove("home_shortcuts_$index")
-            } else {
-                editor.putString("home_shortcuts_$index", nextPage)
-            }
+            val nextShortcuts = preferences.getString("home_shortcuts_${index + 1}", null)
+            if (nextShortcuts == null) editor.remove("home_shortcuts_$index")
+            else editor.putString("home_shortcuts_$index", nextShortcuts)
+
+            val nextWidgets = preferences.getString("home_widgets_${index + 1}", null)
+            if (nextWidgets == null) editor.remove("home_widgets_$index")
+            else editor.putString("home_widgets_$index", nextWidgets)
         }
         editor.remove("home_shortcuts_${count - 1}")
+        editor.remove("home_widgets_${count - 1}")
         editor.putInt("page_count", count - 1)
         editor.apply()
+        return removedWidgetIds
     }
 
     fun getCurrentPage(): Int {
