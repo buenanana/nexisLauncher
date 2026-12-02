@@ -2411,19 +2411,31 @@ class MainActivity : Activity() {
         var editing = false
         var refreshFolderAfterDrag = false
         var renamingFolder = false
-        var renameInput: EditText? = null
         var renderFolderContent: (() -> Unit)? = null
 
+        // Keep one EditText instance for the lifetime of the folder dialog. Recreating it
+        // during a workspace redraw can leave the dialog without a valid IME target.
+        val renameInput = EditText(this).apply {
+            setSingleLine(true)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isCursorVisible = true
+            textSize = 18f
+            setTextColor(textColor)
+            setHintTextColor(mutedColor)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            NexisDesign.styleInput(this@MainActivity, this)
+        }
+
         fun finishFolderRename(save: Boolean) {
-            val input = renameInput
-            if (save && input != null) {
-                val name = input.text.toString().trim()
+            if (save) {
+                val name = renameInput.text.toString().trim()
                 if (name.isNotEmpty()) settings.setFolderName(folderId, name)
             }
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-            input?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
+            imm.hideSoftInputFromWindow(renameInput.windowToken, 0)
+            renameInput.clearFocus()
             dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            renameInput = null
             renamingFolder = false
             renderFolderContent?.invoke()
             updatePage()
@@ -2431,20 +2443,34 @@ class MainActivity : Activity() {
 
         fun beginFolderRename() {
             if (renamingFolder) return
+            renameInput.setText(settings.getFolderName(folderId))
             renamingFolder = true
             dialog.window?.setSoftInputMode(
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                     WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
             )
             renderFolderContent?.invoke()
-            renameInput?.let { input ->
-                input.post {
-                    input.requestFocus()
-                    input.setSelection(input.text.length)
-                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                    imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-                }
+            renameInput.post {
+                if (!dialog.isShowing || !renamingFolder || renameInput.parent == null) return@post
+                renameInput.requestFocus()
+                renameInput.setSelection(renameInput.text.length)
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.showSoftInput(renameInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
             }
+        }
+
+        renameInput.setOnClickListener {
+            requestFocus()
+            post {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+        renameInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                finishFolderRename(true)
+                true
+            } else false
         }
 
         fun renderFolder() {
@@ -2454,32 +2480,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             val title: View = if (renamingFolder) {
-                EditText(this).apply {
-                    renameInput = this
-                    setText(settings.getFolderName(folderId))
-                    setSingleLine(true)
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                    isCursorVisible = true
-                    textSize = 18f
-                    setTextColor(textColor)
-                    setHintTextColor(mutedColor)
-                    imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-                    NexisDesign.styleInput(this@MainActivity, this)
-                    setOnClickListener {
-                        requestFocus()
-                        post {
-                            (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
-                                .showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-                        }
-                    }
-                    setOnEditorActionListener { _, actionId, _ ->
-                        if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
-                            finishFolderRename(true)
-                            true
-                        } else false
-                    }
-                }
+                renameInput
             } else {
                 NexisDesign.text(
                     this, settings.getFolderName(folderId), 19f, textColor, true
