@@ -2359,7 +2359,7 @@ class MainActivity : Activity() {
     private fun showFolder(folderId: String) {
         val folderPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            setPadding(dp(18), dp(14), dp(18), dp(14))
         }
         fun applyFolderBackground() {
             val base = when (settings.getFolderAppearance(folderId)) {
@@ -2380,8 +2380,9 @@ class MainActivity : Activity() {
         folderPanel.addView(workspace)
         val dialog = AlertDialog.Builder(this)
             .setView(folderPanel)
-            .setNegativeButton("Close", null)
-            .create()
+            .create().apply {
+                setCanceledOnTouchOutside(true)
+            }
         var editing = false
         var refreshFolderAfterDrag = false
 
@@ -2397,7 +2398,7 @@ class MainActivity : Activity() {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
-            header.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
+            header.addView(title, LinearLayout.LayoutParams(0, dp(44), 1f))
 
             val more = TextView(this).apply {
                 text = "⋮"
@@ -2474,7 +2475,9 @@ class MainActivity : Activity() {
                 }
             }
             header.addView(more, LinearLayout.LayoutParams(dp(40), dp(40)))
-            workspace.addView(header)
+            workspace.addView(header, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) })
 
             if (editing) {
                 workspace.addView(NexisDesign.text(
@@ -2523,7 +2526,7 @@ class MainActivity : Activity() {
                     background = if (editing) NexisDesign.interactiveSurface(
                         this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall
                     ) else ColorDrawable(Color.TRANSPARENT)
-                    setPadding(dp(3), dp(5), dp(3), dp(5))
+                    setPadding(dp(2), dp(2), dp(2), dp(2))
                     setOnDragListener { _, event ->
                         when (event.action) {
                             android.view.DragEvent.ACTION_DRAG_STARTED ->
@@ -2581,7 +2584,7 @@ class MainActivity : Activity() {
                         val item = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER
-                            setPadding(dp(4), dp(6), dp(4), dp(6))
+                            setPadding(dp(3), dp(3), dp(3), dp(3))
                             isClickable = true
                             isFocusable = true
                             setOnClickListener {
@@ -2608,7 +2611,7 @@ class MainActivity : Activity() {
                             gravity = Gravity.CENTER
                             maxLines = 2
                             ellipsize = TextUtils.TruncateAt.END
-                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)))
                         cell.addView(item, FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                         ))
@@ -2629,8 +2632,8 @@ class MainActivity : Activity() {
                     GridLayout.spec(index % columns, 1f)
                 ).apply {
                     width = 0
-                    height = dp(104)
-                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                    height = dp(100)
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
                 })
             }
 
@@ -2662,11 +2665,17 @@ class MainActivity : Activity() {
                 ).apply { topMargin = dp(6) })
             }
 
+            val availableHeightDp = (resources.displayMetrics.heightPixels /
+                resources.displayMetrics.density * 0.52f).toInt().coerceIn(220, 380)
+            val gridHeightDp = minOf(rows * 106, availableHeightDp)
             workspace.addView(ScrollView(this).apply {
-                isFillViewport = true
-                addView(grid)
+                isFillViewport = false
+                clipToPadding = false
+                addView(grid, ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
             }, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp((rows * 110).coerceAtMost(550))
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(gridHeightDp)
             ))
         }
 
@@ -2707,13 +2716,13 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             NexisDesign.styleDialog(this, dialog)
             dialog.window?.setLayout(
-                (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+                minOf(dp(380), resources.displayMetrics.widthPixels - dp(32)),
                 WindowManager.LayoutParams.WRAP_CONTENT
             )
         }
         dialog.show()
         dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+            minOf(dp(380), resources.displayMetrics.widthPixels - dp(32)),
             WindowManager.LayoutParams.WRAP_CONTENT
         )
     }
