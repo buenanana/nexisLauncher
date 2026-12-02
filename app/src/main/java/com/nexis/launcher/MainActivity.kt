@@ -2422,6 +2422,7 @@ class MainActivity : Activity() {
             }
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
             input?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
+            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             renameInput = null
             renamingFolder = false
             renderFolderContent?.invoke()
@@ -2431,13 +2432,17 @@ class MainActivity : Activity() {
         fun beginFolderRename() {
             if (renamingFolder) return
             renamingFolder = true
+            dialog.window?.setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+            )
             renderFolderContent?.invoke()
             renameInput?.let { input ->
-                input.requestFocus()
-                input.setSelection(input.text.length)
                 input.post {
-                    (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
-                        .showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                    input.requestFocus()
+                    input.setSelection(input.text.length)
+                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                    imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
                 }
             }
         }
@@ -2825,10 +2830,7 @@ class MainActivity : Activity() {
         }
         dialog.show()
         dialog.window?.let { window ->
-            window.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-            )
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             window.setLayout(
                 minOf(dp(380), resources.displayMetrics.widthPixels - dp(32)),
                 WindowManager.LayoutParams.WRAP_CONTENT
