@@ -2829,6 +2829,7 @@ class MainActivity : Activity() {
         }
 
         val groups = providers.groupBy { it.provider.packageName }
+        lateinit var dialog: AlertDialog
         val expandedPackages = mutableSetOf<String>()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2838,8 +2839,6 @@ class MainActivity : Activity() {
             hint = "Search apps and widgets"
             singleLine = true
             textSize = 14f
-            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
-            compoundDrawablePadding = dp(10)
             NexisDesign.styleInput(this@MainActivity, this)
         }
         content.addView(searchInput, LinearLayout.LayoutParams(
@@ -3041,7 +3040,6 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
 
-        lateinit var dialog: AlertDialog
         dialog = AlertDialog.Builder(this)
             .setTitle("Widgets")
             .setView(content)
