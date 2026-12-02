@@ -39,9 +39,15 @@ class SearchActivity : Activity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         NexisDesign.configureLauncherSystemBars(this, settings)
 
+        val statusBarInset = resources.getIdentifier("status_bar_height", "dimen", "android")
+            .takeIf { it > 0 }?.let { resources.getDimensionPixelSize(it) } ?: dp(24)
+        val navigationBarInset = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+            .takeIf { it > 0 }?.let { resources.getDimensionPixelSize(it) } ?: dp(24)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(12))
+            clipChildren = false
+            clipToPadding = false
+            setPadding(dp(20), statusBarInset + dp(12), dp(20), navigationBarInset + dp(8))
             setBackgroundColor(NexisDesign.backgroundColor)
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -49,6 +55,7 @@ class SearchActivity : Activity() {
             setImageResource(R.drawable.ic_arrow_back)
             imageTintList = android.content.res.ColorStateList.valueOf(primary)
             contentDescription = "Close search"
+            scaleType = ImageView.ScaleType.CENTER
             setPadding(dp(10), dp(10), dp(10), dp(10))
             background = NexisDesign.interactiveSurface(this@SearchActivity, NexisDesign.backgroundColor, NexisDesign.radiusMedium)
             isClickable = true
@@ -71,8 +78,10 @@ class SearchActivity : Activity() {
         val searchIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_search)
             imageTintList = android.content.res.ColorStateList.valueOf(muted)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            contentDescription = "Search"
         }
-        searchSurface.addView(searchIcon, LinearLayout.LayoutParams(dp(20), dp(20)))
+        searchSurface.addView(searchIcon, LinearLayout.LayoutParams(dp(24), dp(24)))
         queryField = EditText(this).apply {
             hint = "Search apps"
             textSize = 16f
@@ -97,7 +106,13 @@ class SearchActivity : Activity() {
             text = "No apps found"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(muted); visibility = View.GONE
         }
         content.addView(empty, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(76)))
-        results = GridLayout(this).apply { columnCount = 3; alignmentMode = GridLayout.ALIGN_BOUNDS; useDefaultMargins = false }
+        results = GridLayout(this).apply {
+            columnCount = 3
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
+            clipChildren = false
+            clipToPadding = false
+        }
         content.addView(results, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -174,8 +189,11 @@ class SearchActivity : Activity() {
         val columnWidth = (resources.displayMetrics.widthPixels - dp(40)) / 3
         matches.forEach { info ->
             val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(dp(6), dp(12), dp(6), dp(12))
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                clipChildren = false
+                clipToPadding = false
+                setPadding(dp(6), dp(8), dp(6), dp(8))
                 background = NexisDesign.interactiveSurface(this@SearchActivity, NexisDesign.backgroundColor, NexisDesign.radiusMedium)
                 isClickable = true; isFocusable = true
                 setOnClickListener {
@@ -187,8 +205,10 @@ class SearchActivity : Activity() {
             val icon = ImageView(this).apply {
                 setImageDrawable(try { info.loadIcon(packageManager) } catch (_: Exception) { null })
                 scaleType = ImageView.ScaleType.FIT_CENTER
+                adjustViewBounds = true
+                clipToOutline = false
             }
-            cell.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+            cell.addView(icon, LinearLayout.LayoutParams(dp(56), dp(56)))
             val label = TextView(this).apply {
                 text = try { info.loadLabel(packageManager).toString() } catch (_: Exception) { info.activityInfo.packageName }
                 textSize = 12f; setTextColor(primary); gravity = Gravity.CENTER; maxLines = 2
@@ -199,7 +219,7 @@ class SearchActivity : Activity() {
             results.addView(cell, GridLayout.LayoutParams(
                 GridLayout.spec(GridLayout.UNDEFINED),
                 GridLayout.spec(GridLayout.UNDEFINED, 1f)
-            ).apply { width = columnWidth; height = dp(104) })
+            ).apply { width = columnWidth; height = dp(116) })
         }
     }
 }
