@@ -2410,8 +2410,6 @@ class MainActivity : Activity() {
             }
         var editing = false
         var refreshFolderAfterDrag = false
-        var editing = false
-        var refreshFolderAfterDrag = false
         var renderFolderContent: (() -> Unit)? = null
 
         fun beginFolderRename() {
