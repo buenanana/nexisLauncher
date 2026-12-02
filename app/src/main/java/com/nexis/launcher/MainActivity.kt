@@ -2460,10 +2460,10 @@ class MainActivity : Activity() {
         }
 
         renameInput.setOnClickListener {
-            requestFocus()
-            post {
+            renameInput.requestFocus()
+            renameInput.post {
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                imm.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                imm.showSoftInput(renameInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
             }
         }
         renameInput.setOnEditorActionListener { _, actionId, _ ->
