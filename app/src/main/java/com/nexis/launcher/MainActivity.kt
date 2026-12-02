@@ -612,6 +612,81 @@ class MainActivity : Activity() {
 
         drawer.visibility = View.GONE
 
+        root.setOnDragListener { _, event ->
+            if (event.clipDescription?.label?.toString() != "nexis-widget") {
+                return@setOnDragListener false
+            }
+            val rootLocation = IntArray(2)
+            val pageLocation = IntArray(2)
+            root.getLocationOnScreen(rootLocation)
+            pageContainer.getLocationOnScreen(pageLocation)
+            val pageX = rootLocation[0] + event.x - pageLocation[0]
+            val pageY = rootLocation[1] + event.y - pageLocation[1]
+            val insidePage = pageX >= 0f && pageY >= 0f &&
+                pageX < pageContainer.width && pageY < pageContainer.height
+
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> {
+                    pageContainer.getChildAt(1)?.visibility = View.VISIBLE
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_LOCATION -> {
+                    if (insidePage) {
+                        handleHomeDragEdge(rootLocation[0] + event.x)
+                        val widgetId = activeHomeDragWidgetId
+                        val grid = pageContainer.getChildAt(0) as? GridLayout
+                        if (widgetId != null && grid != null) {
+                            updateWidgetDropPreview(grid, pageX, pageY, widgetId)
+                        }
+                    } else {
+                        clearWidgetDropPreview()
+                        cancelDragEdgeSwitch()
+                    }
+                    true
+                }
+                android.view.DragEvent.ACTION_DROP -> {
+                    val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                    if (widgetId != null) {
+                        val removeTarget = pageContainer.getChildAt(1)
+                        val removeLocation = IntArray(2)
+                        removeTarget?.getLocationOnScreen(removeLocation)
+                        val dropOnRemove = removeTarget != null &&
+                            rootLocation[0] + event.x >= removeLocation[0] &&
+                            rootLocation[0] + event.x <= removeLocation[0] + removeTarget.width &&
+                            rootLocation[1] + event.y >= removeLocation[1] &&
+                            rootLocation[1] + event.y <= removeLocation[1] + removeTarget.height
+                        if (dropOnRemove) {
+                            val sourcePage = activeHomeDragSourcePage
+                            if (sourcePage >= 0) {
+                                settings.setWidgetIds(
+                                    sourcePage,
+                                    settings.getWidgetIds(sourcePage).filterNot { it == widgetId }
+                                )
+                                appWidgetHost.deleteAppWidgetId(widgetId)
+                                widgetResizeModeId = null
+                                updatePage()
+                            }
+                        } else if (insidePage) {
+                            val grid = pageContainer.getChildAt(0) as? GridLayout
+                            if (grid != null && grid.width > 0 && grid.height > 0) {
+                                val position = widgetDropPosition(grid, pageX, pageY, widgetId)
+                                handleHomeWidgetDrop(widgetId, position.first, position.second)
+                            }
+                        }
+                    }
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    clearWidgetDropPreview()
+                    pageContainer.getChildAt(1)?.visibility =
+                        if (editPanelOpen) View.VISIBLE else View.GONE
+                    finishHomeShortcutDrag()
+                    true
+                }
+                else -> true
+            }
+        }
+
         buildEditPanel()
 
         root.setOnApplyWindowInsetsListener { _, insets ->
@@ -845,63 +920,8 @@ class MainActivity : Activity() {
             true
         }
 
-        pageContainer.setOnDragListener { _, event ->
-            if (event.clipDescription?.label?.toString() != "nexis-widget") {
-                return@setOnDragListener false
-            }
-            when (event.action) {
-                android.view.DragEvent.ACTION_DRAG_STARTED -> {
-                    pageContainer.getChildAt(1)?.visibility = View.VISIBLE
-                    true
-                }
-                android.view.DragEvent.ACTION_DRAG_LOCATION -> {
-                    val location = IntArray(2)
-                    pageContainer.getLocationOnScreen(location)
-                    handleHomeDragEdge(location[0] + event.x)
-                    val widgetId = activeHomeDragWidgetId
-                    val grid = pageContainer.getChildAt(0) as? GridLayout
-                    if (widgetId != null && grid != null) {
-                        updateWidgetDropPreview(grid, event.x, event.y, widgetId)
-                    }
-                    true
-                }
-                android.view.DragEvent.ACTION_DROP -> {
-                    val grid = pageContainer.getChildAt(0) as? GridLayout
-                    if (grid != null && grid.width > 0 && grid.height > 0) {
-                        val dropX = event.x.toInt()
-                        val dropY = event.y.toInt()
-                        val removeBounds = android.graphics.Rect()
-                        pageContainer.getChildAt(1)?.getHitRect(removeBounds)
-                        if (!removeBounds.contains(dropX, dropY)) {
-                            val pageLocation = IntArray(2)
-                            val gridLocation = IntArray(2)
-                            pageContainer.getLocationOnScreen(pageLocation)
-                            grid.getLocationOnScreen(gridLocation)
-                            val localX = pageLocation[0] + event.x - gridLocation[0]
-                            val localY = pageLocation[1] + event.y - gridLocation[1]
-                            val cellWidth = (grid.width.toFloat() / settings.getHomeGridColumns()).coerceAtLeast(1f)
-                            val cellHeight = (grid.height.toFloat() / settings.getHomeGridRows()).coerceAtLeast(1f)
-                            val column = (localX / cellWidth).toInt().coerceIn(0, settings.getHomeGridColumns() - 1)
-                            val row = (localY / cellHeight).toInt().coerceIn(0, settings.getHomeGridRows() - 1)
-                            val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
-                            if (widgetId != null) {
-                                val position = widgetDropPosition(grid, event.x, event.y, widgetId)
-                                handleHomeWidgetDrop(widgetId, position.first, position.second)
-                            }
-                        }
-                    }
-                    true
-                }
-                android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                    clearWidgetDropPreview()
-                    pageContainer.getChildAt(1)?.visibility =
-                        if (editPanelOpen) View.VISIBLE else View.GONE
-                    finishHomeShortcutDrag()
-                    true
-                }
-                else -> true
-            }
-        }
+        // Widget drag events are handled by the persistent root view. The page is rebuilt
+        // during edge switching, so it must not own the drag lifecycle.
 
         homePageIndicator = TextView(this).apply {
             textSize = 13f
@@ -1266,7 +1286,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(18), dp(10), dp(18), dp(10))
             background = rounded(Color.argb(220, 150, 45, 55), 18)
-            visibility = if (editPanelOpen) View.VISIBLE else View.GONE
+            visibility = if (editPanelOpen || activeHomeDragWidgetId != null) View.VISIBLE else View.GONE
         }
 
         repeat(capacity) { index ->
@@ -1680,6 +1700,9 @@ class MainActivity : Activity() {
         }
 
         removeTarget.setOnDragListener { _, event ->
+            if (event.clipDescription?.label?.toString() == "nexis-widget") {
+                return@setOnDragListener false
+            }
             when (event.action) {
                 android.view.DragEvent.ACTION_DRAG_STARTED -> true
                 android.view.DragEvent.ACTION_DROP -> {
