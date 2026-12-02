@@ -158,7 +158,7 @@ class MainActivity : Activity() {
         val icon = customIcon ?: iconPackManager.getIcon(info)
             ?: appPresentation[info.activityInfo.packageName]?.iconState
                 ?.newDrawable(resources)?.mutate()
-            ?: info.loadIcon(packageManager)
+            ?: info.loadIcon(this@MainActivity)
 
         if (settings.isMonochromeIconsEnabled()) {
             val grayscale = ColorMatrix().apply { setSaturation(0f) }
@@ -2508,7 +2508,7 @@ class MainActivity : Activity() {
                 if (remaining.size <= 1) {
                     if (folderIndex >= 0) slots[folderIndex] = remaining.firstOrNull().orEmpty()
                     settings.deleteFolder(folderId)
-                    dialog.dismiss()
+                    pickerDialog?.dismiss()
                 } else {
                     settings.setFolderApps(folderId, remaining)
                     renderFolder()
@@ -2829,7 +2829,7 @@ class MainActivity : Activity() {
         }
 
         val groups = providers.groupBy { it.provider.packageName }
-        lateinit var dialog: AlertDialog
+        var pickerDialog: AlertDialog? = null
         val expandedPackages = mutableSetOf<String>()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2837,7 +2837,7 @@ class MainActivity : Activity() {
         }
         val searchInput = EditText(this).apply {
             hint = "Search apps and widgets"
-            singleLine = true
+            isSingleLine = true
             textSize = 14f
             NexisDesign.styleInput(this@MainActivity, this)
         }
@@ -2997,7 +2997,7 @@ class MainActivity : Activity() {
                 }
                 val appIcon = ImageView(this).apply {
                     try { setImageDrawable(packageManager.getApplicationIcon(packageName)) }
-                    catch (_: Exception) { setImageDrawable(items.first().loadIcon(packageManager)) }
+                    catch (_: Exception) { setImageDrawable(items.first().loadIcon(this@MainActivity)) }
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 }
                 header.addView(appIcon, LinearLayout.LayoutParams(dp(34), dp(34)))
@@ -3040,11 +3040,12 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
 
-        dialog = AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Widgets")
             .setView(content)
             .setNegativeButton("Done", null)
             .create()
+        pickerDialog = dialog
         dialog.setOnShowListener {
             NexisDesign.styleDialog(this, dialog)
             dialog.window?.setLayout(
