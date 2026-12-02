@@ -129,6 +129,7 @@ class MainActivity : Activity() {
     private var refreshOnResume = false
     private var drawerGestureActive = false
     private var homeDrawerGestureIntent = false
+    private var activeHomeDragView: View? = null
 
     private val animationDuration = NexisMotion.durationMedium
 
@@ -1222,8 +1223,7 @@ class MainActivity : Activity() {
                         isFocusable = true
                         setOnClickListener { showFolder(folderId) }
                         setOnLongClickListener {
-                            val clip = ClipData.newPlainText("nexis-shortcut", packageName)
-                            startDragAndDrop(clip, View.DragShadowBuilder(this), packageName, 0)
+                            startHomeShortcutDrag(this, packageName)
                         }
                     }
                     val appearance = settings.getFolderAppearance(folderId)
@@ -1522,6 +1522,7 @@ class MainActivity : Activity() {
                     android.view.DragEvent.ACTION_DRAG_ENDED -> {
                         cell.background = gridCellBackground()
                         clearFolderPreview()
+                        finishHomeShortcutDrag()
                         true
                     }
                     else -> true
@@ -3720,6 +3721,40 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun startHomeShortcutDrag(source: View, packageName: String): Boolean {
+        val clip = ClipData.newPlainText("nexis-shortcut", packageName)
+        val started = source.startDragAndDrop(
+            clip,
+            View.DragShadowBuilder(source),
+            packageName,
+            0
+        )
+        if (started) {
+            activeHomeDragView = source
+            source.parent?.let { parent ->
+                if (parent is View) parent.background = gridCellBackground(true)
+            }
+            NexisMotion.animate(source)
+                .alpha(0.18f)
+                .scaleX(0.88f)
+                .scaleY(0.88f)
+                .setDuration(NexisMotion.durationQuick)
+                .start()
+        }
+        return started
+    }
+
+    private fun finishHomeShortcutDrag() {
+        activeHomeDragView?.let { source ->
+            source.animate().cancel()
+            source.alpha = 1f
+            source.scaleX = 1f
+            source.scaleY = 1f
+            (source.parent as? View)?.background = gridCellBackground()
+        }
+        activeHomeDragView = null
+    }
+
     private fun attachAppPressHandling(view: View, info: ResolveInfo, fromHome: Boolean) {
         val handler = Handler(Looper.getMainLooper())
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop * 1.5f
@@ -3789,8 +3824,7 @@ class MainActivity : Activity() {
                                 longPressTask?.let(handler::removeCallbacks)
                                 dragging = true
                                 val packageName = info.activityInfo.packageName
-                                val clip = ClipData.newPlainText("nexis-shortcut", packageName)
-                                touched.startDragAndDrop(clip, View.DragShadowBuilder(touched), packageName, 0)
+                                startHomeShortcutDrag(touched, packageName)
                                 true
                             } else false
                         } else {
