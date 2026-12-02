@@ -678,9 +678,10 @@ class MainActivity : Activity() {
                 }
                 android.view.DragEvent.ACTION_DRAG_ENDED -> {
                     clearWidgetDropPreview()
-                    pageContainer.getChildAt(1)?.visibility =
-                        if (editPanelOpen) View.VISIBLE else View.GONE
+                    // Rebuild only after drag state is cleared. This makes the remove
+                    // target visibility and resize handles reflect the settled state.
                     finishHomeShortcutDrag()
+                    updatePage()
                     true
                 }
                 else -> true
@@ -4378,6 +4379,9 @@ class MainActivity : Activity() {
                     val bounds = android.graphics.Rect()
                     if (selectedWidget != null) {
                         offsetDescendantRectToMyCoords(selectedWidget, bounds)
+                        // Resize handles sit on the widget edges. Include a small touch
+                        // margin so their DOWN events cannot dismiss resize mode first.
+                        bounds.inset(-dp(20), -dp(20))
                     }
                     if (selectedWidget == null || !bounds.contains(event.x.toInt(), event.y.toInt())) {
                         widgetResizeModeId = null
