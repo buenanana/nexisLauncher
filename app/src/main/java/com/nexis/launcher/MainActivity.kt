@@ -845,6 +845,55 @@ class MainActivity : Activity() {
             true
         }
 
+        pageContainer.setOnDragListener { _, event ->
+            if (event.clipDescription?.label?.toString() != "nexis-widget") {
+                return@setOnDragListener false
+            }
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> {
+                    pageContainer.getChildAt(1)?.visibility = View.VISIBLE
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_LOCATION -> {
+                    val location = IntArray(2)
+                    pageContainer.getLocationOnScreen(location)
+                    handleHomeDragEdge(location[0] + event.x)
+                    true
+                }
+                android.view.DragEvent.ACTION_DROP -> {
+                    val grid = pageContainer.getChildAt(0) as? GridLayout
+                    if (grid != null && grid.width > 0 && grid.height > 0) {
+                        val dropX = event.x.toInt()
+                        val dropY = event.y.toInt()
+                        val removeBounds = android.graphics.Rect()
+                        pageContainer.getChildAt(1)?.getHitRect(removeBounds)
+                        if (!removeBounds.contains(dropX, dropY)) {
+                            val pageLocation = IntArray(2)
+                            val gridLocation = IntArray(2)
+                            pageContainer.getLocationOnScreen(pageLocation)
+                            grid.getLocationOnScreen(gridLocation)
+                            val localX = pageLocation[0] + event.x - gridLocation[0]
+                            val localY = pageLocation[1] + event.y - gridLocation[1]
+                            val cellWidth = (grid.width.toFloat() / settings.getHomeGridColumns()).coerceAtLeast(1f)
+                            val cellHeight = (grid.height.toFloat() / settings.getHomeGridRows()).coerceAtLeast(1f)
+                            val column = (localX / cellWidth).toInt().coerceIn(0, settings.getHomeGridColumns() - 1)
+                            val row = (localY / cellHeight).toInt().coerceIn(0, settings.getHomeGridRows() - 1)
+                            val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                            if (widgetId != null) handleHomeWidgetDrop(widgetId, column, row)
+                        }
+                    }
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    pageContainer.getChildAt(1)?.visibility =
+                        if (editPanelOpen) View.VISIBLE else View.GONE
+                    finishHomeShortcutDrag()
+                    true
+                }
+                else -> true
+            }
+        }
+
         homePageIndicator = TextView(this).apply {
             textSize = 13f
             gravity = Gravity.CENTER
@@ -1478,8 +1527,6 @@ class MainActivity : Activity() {
                     android.view.DragEvent.ACTION_DROP -> {
                         clearFolderPreview()
                         if (event.clipDescription?.label?.toString() == "nexis-widget") {
-                            val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
-                            if (widgetId != null) handleHomeWidgetDrop(widgetId, index % columns, index / columns)
                             return@setOnDragListener true
                         }
                         val draggedPackage = event.clipData
@@ -1591,32 +1638,24 @@ class MainActivity : Activity() {
         grid.setOnDragListener { _, event ->
             when (event.action) {
                 android.view.DragEvent.ACTION_DRAG_STARTED -> {
-                    removeTarget.visibility = View.VISIBLE
+                    if (activeHomeDragWidgetId == null) removeTarget.visibility = View.VISIBLE
                     true
                 }
                 android.view.DragEvent.ACTION_DRAG_LOCATION -> {
-                    val location = IntArray(2)
-                    grid.getLocationOnScreen(location)
-                    handleHomeDragEdge(location[0] + event.x)
-                    true
-                }
-                android.view.DragEvent.ACTION_DROP -> {
-                    if (event.clipDescription?.label?.toString() == "nexis-widget") {
-                        val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
-                        if (widgetId != null) {
-                            val cellWidth = (grid.width.toFloat() / columns).coerceAtLeast(1f)
-                            val cellHeight = (grid.height.toFloat() / rows).coerceAtLeast(1f)
-                            val column = (event.x / cellWidth).toInt().coerceIn(0, columns - 1)
-                            val row = (event.y / cellHeight).toInt().coerceIn(0, rows - 1)
-                            handleHomeWidgetDrop(widgetId, column, row)
-                        }
+                    if (activeHomeDragWidgetId == null) {
+                        val location = IntArray(2)
+                        grid.getLocationOnScreen(location)
+                        handleHomeDragEdge(location[0] + event.x)
                     }
                     true
                 }
+                android.view.DragEvent.ACTION_DROP -> true
                 android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                    removeTarget.visibility =
-                        if (editPanelOpen) View.VISIBLE else View.GONE
-                    finishHomeShortcutDrag()
+                    if (activeHomeDragWidgetId == null) {
+                        removeTarget.visibility =
+                            if (editPanelOpen) View.VISIBLE else View.GONE
+                        finishHomeShortcutDrag()
+                    }
                     true
                 }
                 else -> true
@@ -2957,6 +2996,7 @@ class MainActivity : Activity() {
             }
             val widgetAlpha = (settings.getWidgetBackgroundOpacity() * 255 / 100).coerceIn(0, 255)
             val wrapper = FrameLayout(this).apply {
+                tag = "nexis-widget-$widgetId"
                 background = rounded(Color.argb(widgetAlpha, Color.red(widgetBackground), Color.green(widgetBackground), Color.blue(widgetBackground)), settings.getWidgetCornerRadius())
                 clipToOutline = true
                 elevation = if (settings.isWidgetShadowEnabled()) dp(5).toFloat() else 0f
@@ -2982,13 +3022,14 @@ class MainActivity : Activity() {
             if (widgetResizeModeId == widgetId) {
                 fun addResizeHandle(handleGravity: Int, edge: String) {
                     val handle = View(this).apply {
-                        background = rounded(NexisDesign.handleColor, 8)
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(NexisDesign.handleColor)
+                        }
                         elevation = dp(7).toFloat()
                         contentDescription = "Resize widget $edge edge"
                     }
-                    val handleParams = if (edge == "left" || edge == "right")
-                        FrameLayout.LayoutParams(dp(16), dp(16), handleGravity)
-                    else FrameLayout.LayoutParams(dp(16), dp(16), handleGravity)
+                    val handleParams = FrameLayout.LayoutParams(dp(18), dp(18), handleGravity)
                     wrapper.addView(handle, handleParams)
                     handle.setOnTouchListener(object : View.OnTouchListener {
                         var downX = 0f
@@ -3002,6 +3043,7 @@ class MainActivity : Activity() {
                             val cellHeight = (grid.height.toFloat() / rows).coerceAtLeast(1f)
                             when (event.action) {
                                 MotionEvent.ACTION_DOWN -> {
+                                    view.parent?.requestDisallowInterceptTouchEvent(true)
                                     downX = event.rawX; downY = event.rawY
                                     startColumn = column; startRow = row
                                     startColumns = columnSpan; startRows = rowSpan
@@ -3034,6 +3076,7 @@ class MainActivity : Activity() {
                                     return true
                                 }
                                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                    view.parent?.requestDisallowInterceptTouchEvent(false)
                                     settings.setWidgetGridLayout(widgetId, column, row, columnSpan, rowSpan)
                                     grid.post { updatePage() }
                                     return true
@@ -4198,6 +4241,34 @@ class MainActivity : Activity() {
 
         private val touchSlop =
             ViewConfiguration.get(context).scaledTouchSlop
+        private var dismissingWidgetResizeTap = false
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (dismissingWidgetResizeTap) {
+                if (event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    dismissingWidgetResizeTap = false
+                }
+                return true
+            }
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                val selectedWidgetId = widgetResizeModeId
+                if (selectedWidgetId != null) {
+                    val selectedWidget = findViewWithTag<View>("nexis-widget-$selectedWidgetId")
+                    val bounds = android.graphics.Rect()
+                    if (selectedWidget != null) {
+                        offsetDescendantRectToMyCoords(selectedWidget, bounds)
+                    }
+                    if (selectedWidget == null || !bounds.contains(event.x.toInt(), event.y.toInt())) {
+                        widgetResizeModeId = null
+                        dismissingWidgetResizeTap = true
+                        post { updatePage() }
+                        return true
+                    }
+                }
+            }
+            return super.dispatchTouchEvent(event)
+        }
 
         override fun onInterceptTouchEvent(
             event: MotionEvent
