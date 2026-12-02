@@ -1527,7 +1527,9 @@ class MainActivity : Activity() {
                     android.view.DragEvent.ACTION_DROP -> {
                         clearFolderPreview()
                         if (event.clipDescription?.label?.toString() == "nexis-widget") {
-                            return@setOnDragListener true
+                            // Let the page-level widget drop target handle placement.
+                            // Consuming this here prevents handleHomeWidgetDrop() from running.
+                            return@setOnDragListener false
                         }
                         val draggedPackage = event.clipData
                             .getItemAt(0).text?.toString().orEmpty()
