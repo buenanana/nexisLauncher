@@ -2813,37 +2813,272 @@ class MainActivity : Activity() {
 
     private fun showWidgetPicker() {
         val providers = appWidgetManager.installedProviders
-            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+            .sortedWith(compareBy<AppWidgetProviderInfo> {
+                try {
+                    packageManager.getApplicationLabel(
+                        packageManager.getApplicationInfo(it.provider.packageName, 0)
+                    ).toString().lowercase()
+                } catch (_: Exception) {
+                    it.provider.packageName.lowercase()
+                }
+            }.thenBy { it.loadLabel(packageManager).toString().lowercase() })
+
         if (providers.isEmpty()) {
             Toast.makeText(this, "No widgets are available", Toast.LENGTH_SHORT).show()
             return
         }
-        val labels = providers.map { info ->
-            "${info.loadLabel(packageManager)}"
-        }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Add widget")
-            .setItems(labels) { _, selected ->
-                pendingWidgetPage = currentPage
-                pendingWidgetId = appWidgetHost.allocateAppWidgetId()
-                val provider = providers[selected]
-                if (appWidgetManager.bindAppWidgetIdIfAllowed(pendingWidgetId, provider.provider)) {
-                    finishWidgetBinding()
+
+        val groups = providers.groupBy { it.provider.packageName }
+        val expandedPackages = mutableSetOf<String>()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+        val searchInput = EditText(this).apply {
+            hint = "Search apps and widgets"
+            singleLine = true
+            textSize = 14f
+            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
+            compoundDrawablePadding = dp(10)
+            NexisDesign.styleInput(this@MainActivity, this)
+        }
+        content.addView(searchInput, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { bottomMargin = dp(12) })
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
+        val groupList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scroll.addView(groupList)
+        content.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(440)
+        ))
+
+        fun widgetPreview(info: AppWidgetProviderInfo): Drawable? {
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                try {
+                    info.loadPreviewImage(this, resources.displayMetrics.densityDpi)?.let { return it }
+                } catch (_: Exception) {}
+            }
+            if (info.previewImage != 0) {
+                try {
+                    packageManager.getDrawable(info.provider.packageName, info.previewImage, null)
+                        ?.let { return it }
+                } catch (_: Exception) {}
+            }
+            return null
+        }
+
+        fun addWidgetCard(info: AppWidgetProviderInfo, row: LinearLayout) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = NexisDesign.interactiveSurface(this@MainActivity, panelColor, NexisDesign.radiusMedium)
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+            }
+            val previewFrame = FrameLayout(this).apply {
+                background = rounded(NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall)
+            }
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                val drawable = widgetPreview(info)
+                if (drawable != null) {
+                    setImageDrawable(drawable)
+                    contentDescription = "${info.loadLabel(packageManager)} preview"
                 } else {
-                    val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.provider)
                     try {
-                        startActivityForResult(bindIntent, widgetBindRequest)
+                        setImageDrawable(info.loadIcon(packageManager))
                     } catch (_: Exception) {
-                        appWidgetHost.deleteAppWidgetId(pendingWidgetId)
-                        pendingWidgetId = -1
-                        Toast.makeText(this, "Unable to add this widget", Toast.LENGTH_SHORT).show()
+                        setImageDrawable(null)
                     }
+                    setPadding(dp(30), dp(22), dp(30), dp(22))
+                    alpha = 0.85f
+                    contentDescription = "Widget preview unavailable"
                 }
             }
-            .setNegativeButton("Cancel", null)
-            .showNexis()
+            previewFrame.addView(preview, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+            card.addView(previewFrame, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(104)
+            ))
+
+            card.addView(NexisDesign.text(
+                this, info.loadLabel(packageManager).toString(), 13f, textColor, true
+            ).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(9), 0, dp(3))
+            })
+            val widthDp = info.minWidth.coerceAtLeast(1)
+            val heightDp = info.minHeight.coerceAtLeast(1)
+            val columns = kotlin.math.ceil(widthDp / 72f).toInt().coerceAtLeast(1)
+            val rows = kotlin.math.ceil(heightDp / 72f).toInt().coerceAtLeast(1)
+            card.addView(NexisDesign.text(
+                this, "${columns} × ${rows} cells · ${widthDp} × ${heightDp} dp",
+                10f, mutedColor
+            ).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+
+            val add = TextView(this).apply {
+                text = "Add widget"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(NexisDesign.accentColor)
+                background = NexisDesign.interactiveSurface(
+                    this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusSmall
+                )
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(8), dp(9), dp(8), dp(9))
+                setOnClickListener {
+                    dialog.dismiss()
+                    beginWidgetBinding(info)
+                }
+            }
+            card.addView(add, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) })
+            row.addView(card, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(8))
+            })
+        }
+
+        fun renderGroups(query: String) {
+            groupList.removeAllViews()
+            val normalized = query.trim().lowercase()
+            val matchingGroups = groups.entries.mapNotNull { entry ->
+                val matching = entry.value.filter { info ->
+                    normalized.isEmpty() ||
+                        info.loadLabel(packageManager).toString().lowercase().contains(normalized) ||
+                        entry.key.lowercase().contains(normalized) ||
+                        try {
+                            packageManager.getApplicationLabel(
+                                packageManager.getApplicationInfo(entry.key, 0)
+                            ).toString().lowercase().contains(normalized)
+                        } catch (_: Exception) { false }
+                }
+                if (matching.isEmpty()) null else entry.key to matching
+            }
+
+            if (matchingGroups.isEmpty()) {
+                groupList.addView(NexisDesign.text(
+                    this, "No matching widgets", 14f, mutedColor
+                ).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(36), 0, dp(36))
+                })
+                return
+            }
+
+            matchingGroups.forEach { (packageName, items) ->
+                val appName = try {
+                    packageManager.getApplicationLabel(
+                        packageManager.getApplicationInfo(packageName, 0)
+                    ).toString()
+                } catch (_: Exception) {
+                    items.first().loadLabel(packageManager).toString()
+                }
+                val expanded = normalized.isNotEmpty() || expandedPackages.contains(packageName)
+                val header = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = NexisDesign.interactiveSurface(
+                        this@MainActivity, NexisDesign.surfaceColor, NexisDesign.radiusMedium
+                    )
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        if (!expandedPackages.add(packageName)) expandedPackages.remove(packageName)
+                        renderGroups(searchInput.text.toString())
+                    }
+                }
+                val appIcon = ImageView(this).apply {
+                    try { setImageDrawable(packageManager.getApplicationIcon(packageName)) }
+                    catch (_: Exception) { setImageDrawable(items.first().loadIcon(packageManager)) }
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }
+                header.addView(appIcon, LinearLayout.LayoutParams(dp(34), dp(34)))
+                val labels = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(11), 0, 0, 0)
+                }
+                labels.addView(NexisDesign.text(this, appName, 14f, textColor, true))
+                labels.addView(NexisDesign.text(
+                    this, "${items.size} ${if (items.size == 1) "widget" else "widgets"}",
+                    11f, mutedColor
+                ))
+                header.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                header.addView(NexisDesign.text(
+                    this, if (expanded) "⌃" else "⌄", 20f, mutedColor
+                ).apply { gravity = Gravity.CENTER })
+                groupList.addView(header, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(5); bottomMargin = dp(5) })
+
+                if (expanded) {
+                    val horizontal = HorizontalScrollView(this).apply {
+                        isHorizontalScrollBarEnabled = false
+                        clipToPadding = false
+                        setPadding(0, 0, dp(2), 0)
+                    }
+                    val cards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    items.forEach { info -> addWidgetCard(info, cards) }
+                    horizontal.addView(cards)
+                    groupList.addView(horizontal)
+                }
+            }
+        }
+
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderGroups(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        lateinit var dialog: AlertDialog
+        dialog = AlertDialog.Builder(this)
+            .setTitle("Widgets")
+            .setView(content)
+            .setNegativeButton("Done", null)
+            .create()
+        dialog.setOnShowListener {
+            NexisDesign.styleDialog(this, dialog)
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(280)),
+                (resources.displayMetrics.heightPixels * 0.82f).toInt()
+            )
+        }
+        renderGroups("")
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(280)),
+            (resources.displayMetrics.heightPixels * 0.82f).toInt()
+        )
+    }
+
+    private fun beginWidgetBinding(provider: AppWidgetProviderInfo) {
+        pendingWidgetPage = currentPage
+        pendingWidgetId = appWidgetHost.allocateAppWidgetId()
+        if (appWidgetManager.bindAppWidgetIdIfAllowed(pendingWidgetId, provider.provider)) {
+            finishWidgetBinding()
+        } else {
+            val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.provider)
+            try {
+                startActivityForResult(bindIntent, widgetBindRequest)
+            } catch (_: Exception) {
+                appWidgetHost.deleteAppWidgetId(pendingWidgetId)
+                pendingWidgetId = -1
+                Toast.makeText(this, "Unable to add this widget", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun finishWidgetBinding() {
