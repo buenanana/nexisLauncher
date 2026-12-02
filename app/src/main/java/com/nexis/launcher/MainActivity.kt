@@ -858,6 +858,11 @@ class MainActivity : Activity() {
                     val location = IntArray(2)
                     pageContainer.getLocationOnScreen(location)
                     handleHomeDragEdge(location[0] + event.x)
+                    val widgetId = activeHomeDragWidgetId
+                    val grid = pageContainer.getChildAt(0) as? GridLayout
+                    if (widgetId != null && grid != null) {
+                        updateWidgetDropPreview(grid, event.x, event.y, widgetId)
+                    }
                     true
                 }
                 android.view.DragEvent.ACTION_DROP -> {
@@ -879,12 +884,16 @@ class MainActivity : Activity() {
                             val column = (localX / cellWidth).toInt().coerceIn(0, settings.getHomeGridColumns() - 1)
                             val row = (localY / cellHeight).toInt().coerceIn(0, settings.getHomeGridRows() - 1)
                             val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
-                            if (widgetId != null) handleHomeWidgetDrop(widgetId, column, row)
+                            if (widgetId != null) {
+                                val position = widgetDropPosition(grid, event.x, event.y, widgetId)
+                                handleHomeWidgetDrop(widgetId, position.first, position.second)
+                            }
                         }
                     }
                     true
                 }
                 android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    clearWidgetDropPreview()
                     pageContainer.getChildAt(1)?.visibility =
                         if (editPanelOpen) View.VISIBLE else View.GONE
                     finishHomeShortcutDrag()
@@ -1461,6 +1470,9 @@ class MainActivity : Activity() {
                 }
             }
             cell.setOnDragListener { _, event ->
+                if (event.clipDescription?.label?.toString() == "nexis-widget") {
+                    return@setOnDragListener false
+                }
                 when (event.action) {
                     android.view.DragEvent.ACTION_DRAG_STARTED -> true
                     android.view.DragEvent.ACTION_DRAG_LOCATION -> {
@@ -1638,6 +1650,9 @@ class MainActivity : Activity() {
         }
 
         grid.setOnDragListener { _, event ->
+            if (event.clipDescription?.label?.toString() == "nexis-widget") {
+                return@setOnDragListener false
+            }
             when (event.action) {
                 android.view.DragEvent.ACTION_DRAG_STARTED -> {
                     if (activeHomeDragWidgetId == null) removeTarget.visibility = View.VISIBLE
@@ -3875,6 +3890,86 @@ class MainActivity : Activity() {
                 .start()
         }
         return started
+    }
+
+    private fun widgetDropPosition(
+        grid: GridLayout,
+        pageX: Float,
+        pageY: Float,
+        widgetId: Int
+    ): Pair<Int, Int> {
+        val saved = settings.getWidgetGridLayout(widgetId)
+        val columns = settings.getHomeGridColumns()
+        val rows = settings.getHomeGridRows()
+        val spanColumns = saved[2].coerceIn(1, columns)
+        val spanRows = saved[3].coerceIn(1, rows)
+        val pageLocation = IntArray(2)
+        val gridLocation = IntArray(2)
+        pageContainer.getLocationOnScreen(pageLocation)
+        grid.getLocationOnScreen(gridLocation)
+        val localX = pageLocation[0] + pageX - gridLocation[0]
+        val localY = pageLocation[1] + pageY - gridLocation[1]
+        val cellWidth = (grid.width.toFloat() / columns).coerceAtLeast(1f)
+        val cellHeight = (grid.height.toFloat() / rows).coerceAtLeast(1f)
+        val column = (localX / cellWidth - spanColumns / 2f).toInt()
+            .coerceIn(0, (columns - spanColumns).coerceAtLeast(0))
+        val row = (localY / cellHeight - spanRows / 2f).toInt()
+            .coerceIn(0, (rows - spanRows).coerceAtLeast(0))
+        return column to row
+    }
+
+    private fun updateWidgetDropPreview(
+        grid: GridLayout,
+        pageX: Float,
+        pageY: Float,
+        widgetId: Int
+    ) {
+        val saved = settings.getWidgetGridLayout(widgetId)
+        val columns = settings.getHomeGridColumns()
+        val rows = settings.getHomeGridRows()
+        val spanColumns = saved[2].coerceIn(1, columns)
+        val spanRows = saved[3].coerceIn(1, rows)
+        val position = widgetDropPosition(grid, pageX, pageY, widgetId)
+        val column = position.first
+        val row = position.second
+        val available = isWidgetRectAvailable(
+            widgetId, column, row, spanColumns, spanRows, columns, rows
+        )
+        val previewTag = "nexis-widget-drop-preview"
+        var preview = grid.findViewWithTag<View>(previewTag)
+        if (preview == null) {
+            preview = View(this).apply {
+                tag = previewTag
+                isClickable = false
+                isFocusable = false
+                elevation = dp(10).toFloat()
+            }
+            grid.addView(preview)
+        }
+        preview.background = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(Color.argb(available.let { if (it) 72 else 42 }, 255, 255, 255))
+            setStroke(dp(2), if (available) NexisDesign.accentColor else Color.RED)
+        }
+        val stateTag = "$column:$row:$spanColumns:$spanRows"
+        if (preview.contentDescription != stateTag) {
+            preview.contentDescription = stateTag
+            preview.layoutParams = GridLayout.LayoutParams(
+                GridLayout.spec(row, spanRows, 1f),
+                GridLayout.spec(column, spanColumns, 1f)
+            ).apply {
+                width = 0
+                height = 0
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+        }
+        preview.visibility = View.VISIBLE
+    }
+
+    private fun clearWidgetDropPreview() {
+        (pageContainer.getChildAt(0) as? GridLayout)
+            ?.findViewWithTag<View>("nexis-widget-drop-preview")
+            ?.let { (it.parent as? ViewGroup)?.removeView(it) }
     }
 
     private fun handleHomeWidgetDrop(widgetId: Int, targetColumn: Int, targetRow: Int) {
