@@ -132,6 +132,8 @@ class MainActivity : Activity() {
     private var activeHomeDragView: View? = null
     private var activeHomeDragPackage: String? = null
     private var activeHomeDragSourcePage = -1
+    private var activeHomeDragWidgetId: Int? = null
+    private var activeHomeWidgetDragView: View? = null
     private var dragEdgeSwitchTask: Runnable? = null
 
     private val animationDuration = NexisMotion.durationMedium
@@ -1469,6 +1471,11 @@ class MainActivity : Activity() {
                     }
                     android.view.DragEvent.ACTION_DROP -> {
                         clearFolderPreview()
+                        if (event.clipDescription?.label?.toString() == "nexis-widget") {
+                            val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                            if (widgetId != null) handleHomeWidgetDrop(widgetId, index % columns, index / columns)
+                            return@setOnDragListener true
+                        }
                         val draggedPackage = event.clipData
                             .getItemAt(0).text?.toString().orEmpty()
                         val source = slots.indexOf(draggedPackage)
@@ -1587,9 +1594,23 @@ class MainActivity : Activity() {
                     handleHomeDragEdge(location[0] + event.x)
                     true
                 }
+                android.view.DragEvent.ACTION_DROP -> {
+                    if (event.clipDescription?.label?.toString() == "nexis-widget") {
+                        val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                        if (widgetId != null) {
+                            val cellWidth = (grid.width.toFloat() / columns).coerceAtLeast(1f)
+                            val cellHeight = (grid.height.toFloat() / rows).coerceAtLeast(1f)
+                            val column = (event.x / cellWidth).toInt().coerceIn(0, columns - 1)
+                            val row = (event.y / cellHeight).toInt().coerceIn(0, rows - 1)
+                            handleHomeWidgetDrop(widgetId, column, row)
+                        }
+                    }
+                    true
+                }
                 android.view.DragEvent.ACTION_DRAG_ENDED -> {
                     removeTarget.visibility =
                         if (editPanelOpen) View.VISIBLE else View.GONE
+                    finishHomeShortcutDrag()
                     true
                 }
                 else -> true
@@ -1600,6 +1621,17 @@ class MainActivity : Activity() {
             when (event.action) {
                 android.view.DragEvent.ACTION_DRAG_STARTED -> true
                 android.view.DragEvent.ACTION_DROP -> {
+                    if (event.clipDescription?.label?.toString() == "nexis-widget") {
+                        val widgetId = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                        val sourcePage = activeHomeDragSourcePage
+                        if (widgetId != null && sourcePage >= 0) {
+                            val sourceIds = settings.getWidgetIds(sourcePage).filterNot { it == widgetId }
+                            settings.setWidgetIds(sourcePage, sourceIds)
+                            appWidgetHost.deleteAppWidgetId(widgetId)
+                            updatePage()
+                        }
+                        return@setOnDragListener true
+                    }
                     val packageName = event.clipData
                         .getItemAt(0).text?.toString().orEmpty()
                     val dockPackages = if (settings.hasCustomDock()) {
@@ -2972,38 +3004,9 @@ class MainActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(38), Gravity.TOP
                 ))
 
-                moveHandle.setOnTouchListener(object : View.OnTouchListener {
-                    var downX = 0f
-                    var downY = 0f
-                    var startColumn = 0
-                    var startRow = 0
-                    override fun onTouch(view: View, event: MotionEvent): Boolean {
-                        val cellWidth = (grid.width.toFloat() / columns).coerceAtLeast(1f)
-                        val cellHeight = (grid.height.toFloat() / rows).coerceAtLeast(1f)
-                        when (event.action) {
-                            MotionEvent.ACTION_DOWN -> {
-                                downX = event.rawX; downY = event.rawY
-                                startColumn = column; startRow = row
-                                return true
-                            }
-                            MotionEvent.ACTION_MOVE -> {
-                                val nextColumn = (startColumn + ((event.rawX - downX) / cellWidth).toInt()).coerceIn(0, columns - columnSpan)
-                                val nextRow = (startRow + ((event.rawY - downY) / cellHeight).toInt()).coerceIn(0, rows - rowSpan)
-                                if (isWidgetRectAvailable(widgetId, nextColumn, nextRow, columnSpan, rowSpan, columns, rows)) {
-                                    column = nextColumn; row = nextRow
-                                    applyWidgetGridParams(grid, wrapper, row, column, rowSpan, columnSpan)
-                                }
-                                return true
-                            }
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                settings.setWidgetGridLayout(widgetId, column, row, columnSpan, rowSpan)
-                                grid.post { updatePage() }
-                                return true
-                            }
-                        }
-                        return true
-                    }
-                })
+                moveHandle.setOnLongClickListener {
+                    startHomeWidgetDrag(wrapper, widgetId)
+                }
 
                 fun addResizeHandle(handleGravity: Int, edge: String) {
                     val handle = View(this).apply {
@@ -3767,7 +3770,7 @@ class MainActivity : Activity() {
     }
 
     private fun handleHomeDragEdge(screenX: Float) {
-        val packageName = activeHomeDragPackage ?: return
+        val dragKey = activeHomeDragPackage ?: activeHomeDragWidgetId?.let { "widget:$it" } ?: return
         val edgeSize = dp(42).toFloat()
         val screenWidth = resources.displayMetrics.widthPixels.toFloat()
         val direction = when {
@@ -3782,7 +3785,8 @@ class MainActivity : Activity() {
         if (dragEdgeSwitchTask != null) return
         val task = Runnable {
             dragEdgeSwitchTask = null
-            if (activeHomeDragPackage != packageName) return@Runnable
+            val currentDragKey = activeHomeDragPackage ?: activeHomeDragWidgetId?.let { "widget:$it" }
+            if (currentDragKey != dragKey) return@Runnable
             val nextPage = currentPage + direction
             if (nextPage !in 0 until totalPages) return@Runnable
             currentPage = nextPage
@@ -3803,6 +3807,7 @@ class MainActivity : Activity() {
         )
         if (started) {
             activeHomeDragPackage = packageName
+            activeHomeDragWidgetId = null
             activeHomeDragSourcePage = currentPage
             activeHomeDragView = source
             source.parent?.let { parent ->
@@ -3818,6 +3823,68 @@ class MainActivity : Activity() {
         return started
     }
 
+    private fun startHomeWidgetDrag(source: View, widgetId: Int): Boolean {
+        val clip = ClipData.newPlainText("nexis-widget", widgetId.toString())
+        val started = source.startDragAndDrop(
+            clip,
+            View.DragShadowBuilder(source),
+            widgetId,
+            0
+        )
+        if (started) {
+            activeHomeDragPackage = null
+            activeHomeDragWidgetId = widgetId
+            activeHomeDragSourcePage = currentPage
+            activeHomeWidgetDragView = source
+            NexisMotion.animate(source)
+                .alpha(0.2f)
+                .scaleX(0.96f)
+                .scaleY(0.96f)
+                .setDuration(NexisMotion.durationQuick)
+                .start()
+        }
+        return started
+    }
+
+    private fun handleHomeWidgetDrop(widgetId: Int, targetColumn: Int, targetRow: Int) {
+        val sourcePage = activeHomeDragSourcePage
+        if (sourcePage < 0 || activeHomeDragWidgetId != widgetId) return
+        val saved = settings.getWidgetGridLayout(widgetId)
+        val columns = settings.getHomeGridColumns()
+        val rows = settings.getHomeGridRows()
+        val spanColumns = saved[2].coerceIn(1, columns)
+        val spanRows = saved[3].coerceIn(1, rows)
+        val maxColumn = (columns - spanColumns).coerceAtLeast(0)
+        val maxRow = (rows - spanRows).coerceAtLeast(0)
+        val wantedColumn = targetColumn.coerceIn(0, maxColumn)
+        val wantedRow = targetRow.coerceIn(0, maxRow)
+        var best: Pair<Int, Int>? = null
+        var bestDistance = Int.MAX_VALUE
+        for (row in 0..maxRow) {
+            for (column in 0..maxColumn) {
+                if (!isWidgetRectAvailable(widgetId, column, row, spanColumns, spanRows, columns, rows)) continue
+                val distance = abs(column - wantedColumn) + abs(row - wantedRow)
+                if (distance < bestDistance) {
+                    best = column to row
+                    bestDistance = distance
+                }
+            }
+        }
+        if (best == null) {
+            Toast.makeText(this, "There isn't enough room for this widget on that page", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (sourcePage != currentPage) {
+            val sourceIds = settings.getWidgetIds(sourcePage).filterNot { it == widgetId }
+            val destinationIds = settings.getWidgetIds(currentPage).toMutableList()
+            if (!destinationIds.contains(widgetId)) destinationIds.add(widgetId)
+            settings.setWidgetIds(sourcePage, sourceIds)
+            settings.setWidgetIds(currentPage, destinationIds)
+        }
+        settings.setWidgetGridLayout(widgetId, best.first, best.second, spanColumns, spanRows)
+        updatePage()
+    }
+
     private fun finishHomeShortcutDrag() {
         activeHomeDragView?.let { source ->
             source.animate().cancel()
@@ -3826,8 +3893,16 @@ class MainActivity : Activity() {
             source.scaleY = 1f
             (source.parent as? View)?.background = gridCellBackground()
         }
+        activeHomeWidgetDragView?.let { source ->
+            source.animate().cancel()
+            source.alpha = 1f
+            source.scaleX = 1f
+            source.scaleY = 1f
+        }
         activeHomeDragView = null
+        activeHomeWidgetDragView = null
         activeHomeDragPackage = null
+        activeHomeDragWidgetId = null
         activeHomeDragSourcePage = -1
         cancelDragEdgeSwitch()
     }
