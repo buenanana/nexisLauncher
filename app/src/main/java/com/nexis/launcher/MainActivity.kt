@@ -1324,9 +1324,11 @@ class MainActivity : Activity() {
                         2 -> NexisDesign.selectedColor
                         else -> Color.rgb(90, 96, 108)
                     }
+                    val previewColumns = if (previewStyle == 1) 3 else if (previewStyle == 2) 1 else 2
+                    val previewRows = if (previewStyle == 2) 1 else if (previewStyle == 1) 3 else 2
                     val preview = GridLayout(this).apply {
-                        columnCount = if (previewStyle == 1) 3 else if (previewStyle == 2) 1 else 2
-                        rowCount = if (previewStyle == 2) 1 else if (previewStyle == 1) 3 else 2
+                        columnCount = previewColumns
+                        rowCount = previewRows
                         background = IconShapeMask.shapeBackground(
                             Color.argb(previewOpacity * 150 / 100, Color.red(previewColor), Color.green(previewColor), Color.blue(previewColor)),
                             settings.getIconShape(),
@@ -1334,20 +1336,42 @@ class MainActivity : Activity() {
                             resources.displayMetrics.density
                         )
                         setPadding(dp(5), dp(5), dp(5), dp(5))
+                        clipChildren = true
+                        clipToPadding = true
+                        clipToOutline = true
+                        isFocusable = false
                     }
                     val previewApps = settings.getFolderApps(folderId).take(
                         if (previewStyle == 2) 1 else if (previewStyle == 1) 9 else 4
                     )
-                    previewApps.forEach { appPackage ->
+                    val previewCellDp = 50f / previewColumns
+                    val previewIconDp = (previewCellDp * 0.72f).toInt().coerceAtLeast(8)
+                    previewApps.forEachIndexed { previewIndex, appPackage ->
                         val appInfo = apps.firstOrNull { it.activityInfo.packageName == appPackage }
+                        val previewCell = FrameLayout(this).apply {
+                            clipChildren = true
+                            clipToPadding = true
+                            isFocusable = false
+                        }
                         val previewIcon = if (appInfo != null) createAppIcon(appInfo) else ImageView(this)
-                        previewIcon.scaleType = ImageView.ScaleType.FIT_CENTER
-                        val iconSize = if (previewStyle == 1) 16 else if (previewStyle == 2) 38 else 24
-                        preview.addView(previewIcon, GridLayout.LayoutParams().apply {
-                            width = dp(iconSize)
-                            height = dp(iconSize)
-                            setMargins(dp(2), dp(2), dp(2), dp(2))
-                            setGravity(Gravity.CENTER)
+                        previewIcon.apply {
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            adjustViewBounds = false
+                            setPadding(0, 0, 0, 0)
+                        }
+                        previewCell.addView(previewIcon, FrameLayout.LayoutParams(
+                            dp(previewIconDp),
+                            dp(previewIconDp),
+                            Gravity.CENTER
+                        ))
+                        val previewRow = previewIndex / previewColumns
+                        val previewColumn = previewIndex % previewColumns
+                        preview.addView(previewCell, GridLayout.LayoutParams(
+                            GridLayout.spec(previewRow, 1, 1f),
+                            GridLayout.spec(previewColumn, 1, 1f)
+                        ).apply {
+                            width = 0
+                            height = 0
                         })
                     }
                     folderItem.addView(preview, LinearLayout.LayoutParams(dp(60), dp(60)))
