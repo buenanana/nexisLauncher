@@ -2417,6 +2417,7 @@ class MainActivity : Activity() {
                 setSingleLine(true)
                 isFocusable = true
                 isFocusableInTouchMode = true
+                hint = "Folder name"
                 setText(settings.getFolderName(folderId))
                 setSelection(text.length)
                 imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
@@ -2435,9 +2436,14 @@ class MainActivity : Activity() {
                 .create()
 
             renameDialog.setOnShowListener {
+                NexisDesign.styleDialog(this, renameDialog)
                 renameDialog.window?.setSoftInputMode(
                     WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                         WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                )
+                renameDialog.window?.setLayout(
+                    minOf(dp(360), resources.displayMetrics.widthPixels - dp(40)),
+                    WindowManager.LayoutParams.WRAP_CONTENT
                 )
                 input.requestFocus()
                 input.post {
