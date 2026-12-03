@@ -18,7 +18,7 @@ class TutorialActivity : Activity() {
         Step("Arrange your apps", "Make your space work for you.", "Long-press an app to move it, place it on another page, or organize it into a folder. You can also move apps between the drawer and home screen.", R.drawable.ic_apps),
         Step("Make it yours", "Customize the details.", "Open the home editor to manage pages and widgets. Visit Settings to adjust your layout, icons, folders, appearance, and more.", R.drawable.ic_widgets),
         Step("Explore gestures", "Navigate without hunting for buttons.", "Swipe across the home screen to change pages, swipe up to open the app drawer, and use your device's system navigation gesture to go back or home.", R.drawable.ic_gesture),
-        Step("You're all set", "Your space is ready.", "That's the basics. You can replay this walkthrough any time from Settings → Show tutorial.", R.drawable.ic_check)
+        Step("You're all set", "Your space is ready.", "That's the basics. You can replay this walkthrough any time from Settings → Show tutorial.", R.drawable.ic_done)
     )
 
     private var page = 0

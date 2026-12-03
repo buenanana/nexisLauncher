@@ -721,10 +721,15 @@ class LauncherSettings(context: Context) {
             .apply()
     }
 
-}
-
-
     // First-start tutorial
+    fun hasCompletedTutorial(): Boolean =
+        preferences.getBoolean("tutorial_completed", false)
+
+    fun setTutorialCompleted(completed: Boolean) {
+        preferences.edit().putBoolean("tutorial_completed", completed).apply()
+    }
+
+}
     fun hasCompletedTutorial(): Boolean =
         preferences.getBoolean("tutorial_completed", false)
 
