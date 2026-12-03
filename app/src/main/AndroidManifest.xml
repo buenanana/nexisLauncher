@@ -55,6 +55,10 @@
             android:label="Search"
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
         <activity
+            android:name=".TutorialActivity"
+            android:exported="false"
+            android:label="Getting started" />
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="nexis Settings" />

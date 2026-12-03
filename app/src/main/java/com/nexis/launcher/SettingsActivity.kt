@@ -308,6 +308,11 @@ class SettingsActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(184)
                 ).apply { bottomMargin = dp(12) })
 
+                addSection(content, "GETTING STARTED")
+                addActionRow(content, "Show tutorial", "Replay the nexis first-start walkthrough") {
+                    startActivity(Intent(this, TutorialActivity::class.java))
+                }
+
                 addSection(content, "VERSION")
                 addInfoRow(content, "Version", versionName)
                 addInfoRow(content, "Build", versionCode.toString())

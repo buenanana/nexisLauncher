@@ -708,6 +708,13 @@ class MainActivity : Activity() {
 
         setContentView(root)
         root.alpha = 0f
+        if (!settings.hasCompletedTutorial()) {
+            root.post {
+                if (!isFinishing && !isDestroyed && !settings.hasCompletedTutorial()) {
+                    startActivity(Intent(this, TutorialActivity::class.java))
+                }
+            }
+        }
         NexisMotion.enter(root, NexisMotion.Component.HOME)
             .alpha(1f)
             .setDuration(NexisMotion.duration(180L, NexisMotion.Component.HOME))
