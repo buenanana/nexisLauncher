@@ -4775,7 +4775,7 @@ class MainActivity : Activity() {
                     override fun onAnimationEnd(animation: android.animation.Animator) {
                         if (pageSwipePreview !== preview) return
                         removeView(preview)
-                        preview.drawable = null
+                        preview.setImageDrawable(null)
                         pageSwipePreview = null
                         pageSwipeChildren.forEach { it.translationX = 0f }
                         pageSwipeChildren = emptyList()
