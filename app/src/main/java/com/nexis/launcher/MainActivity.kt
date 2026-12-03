@@ -4711,6 +4711,9 @@ class MainActivity : Activity() {
         private var tracking = false
         private var drawerTracking = false
         private var downGestureTracking = false
+        private var pageSwipePreview: ImageView? = null
+        private var pageSwipeDirection = 0
+        private var pageSwipeChildren: List<View> = emptyList()
         private var lastTapTime = 0L
         private var lastTapX = 0f
         private var lastTapY = 0f
@@ -4718,6 +4721,74 @@ class MainActivity : Activity() {
         private val touchSlop =
             ViewConfiguration.get(context).scaledTouchSlop
         private var dismissingWidgetResizeTap = false
+
+        private fun beginPageSwipe(deltaX: Float): Boolean {
+            if (pageSwipePreview != null || width <= 0 || height <= 0) return pageSwipePreview != null
+            val direction = if (deltaX < 0f) 1 else -1
+            val targetPage = currentPage + direction
+            if (targetPage !in 0 until totalPages) return false
+
+            val previewBitmap = captureHomePagePreview(targetPage) ?: return false
+            pageSwipeDirection = direction
+            pageSwipeChildren = (0 until childCount).map { getChildAt(it) }
+            val preview = ImageView(context).apply {
+                setImageBitmap(previewBitmap)
+                scaleType = ImageView.ScaleType.FIT_XY
+                isClickable = false
+                isFocusable = false
+                elevation = dp(1).toFloat()
+            }
+            addView(preview, FrameLayout.LayoutParams(width, height).apply {
+                leftMargin = if (direction > 0) width else -width
+                topMargin = 0
+            })
+            pageSwipePreview = preview
+            updatePageSwipe(deltaX)
+            return true
+        }
+
+        private fun updatePageSwipe(deltaX: Float) {
+            pageSwipeChildren.forEach { it.translationX = deltaX }
+            pageSwipePreview?.translationX = deltaX
+        }
+
+        private fun finishPageSwipe(commit: Boolean) {
+            val preview = pageSwipePreview ?: return
+            val distance = width.toFloat()
+            val currentTarget = if (commit) -pageSwipeDirection * distance else 0f
+            val previewTarget = if (commit) -pageSwipeDirection * distance else 0f
+            val duration = NexisMotion.duration(if (commit) 150L else 120L, NexisMotion.Component.HOME)
+            val animators = mutableListOf<android.animation.Animator>()
+            pageSwipeChildren.forEach { child ->
+                animators.add(ObjectAnimator.ofFloat(child, View.TRANSLATION_X, child.translationX, currentTarget).apply {
+                    this.duration = duration
+                    interpolator = DecelerateInterpolator()
+                })
+            }
+            animators.add(ObjectAnimator.ofFloat(preview, View.TRANSLATION_X, preview.translationX, previewTarget).apply {
+                this.duration = duration
+                interpolator = DecelerateInterpolator()
+            })
+            android.animation.AnimatorSet().apply {
+                playTogether(animators)
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (pageSwipePreview !== preview) return
+                        removeView(preview)
+                        preview.drawable = null
+                        pageSwipePreview = null
+                        pageSwipeChildren.forEach { it.translationX = 0f }
+                        pageSwipeChildren = emptyList()
+                        if (commit) {
+                            currentPage = (currentPage + pageSwipeDirection).coerceIn(0, totalPages - 1)
+                            settings.setCurrentPage(currentPage)
+                            updatePage()
+                        }
+                        pageSwipeDirection = 0
+                    }
+                })
+            }.start()
+        }
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (dismissingWidgetResizeTap) {
@@ -4830,6 +4901,10 @@ class MainActivity : Activity() {
                     if (tracking) {
                         val dx = event.x - startX
                         val dy = event.y - startY
+                        if (abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.2f) {
+                            if (pageSwipePreview == null) beginPageSwipe(dx)
+                            if (pageSwipePreview != null) updatePageSwipe(dx)
+                        }
                         if (dy > touchSlop && abs(dy) > abs(dx) * 1.2f) {
                             downGestureTracking = true
                         } else if (
@@ -4861,6 +4936,12 @@ class MainActivity : Activity() {
                             } else {
                                 settleDrawer(false)
                             }
+                        } else if (pageSwipePreview != null) {
+                            finishPageSwipe(
+                                abs(dx) > homePageSwipeThreshold() &&
+                                    abs(dx) > abs(dy) * 1.2f &&
+                                    (if (dx < 0) 1 else -1) == pageSwipeDirection
+                            )
                         } else if (abs(dx) > homePageSwipeThreshold() && abs(dx) > abs(dy) * 1.2f) {
                             onSwipe(if (dx < 0) "left" else "right")
                         } else if (dy < -dp(35) && abs(dy) > abs(dx) * 1.2f) {
@@ -4874,6 +4955,7 @@ class MainActivity : Activity() {
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    if (pageSwipePreview != null) finishPageSwipe(false)
                     if (drawerTracking) settleDrawer(false)
                     tracking = false
                     drawerTracking = false
