@@ -1274,6 +1274,17 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun animateGridCellHighlight(cell: View, highlighted: Boolean) {
+        val transition = android.graphics.drawable.TransitionDrawable(
+            arrayOf(
+                gridCellBackground(!highlighted),
+                gridCellBackground(highlighted)
+            )
+        ).apply { isCrossFadeEnabled = true }
+        cell.background = transition
+        transition.startTransition(150)
+    }
+
     private fun updatePage() {
         stopEditWiggle()
         pageContainer.removeAllViews()
@@ -1540,7 +1551,7 @@ class MainActivity : Activity() {
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
-                        cell.background = gridCellBackground(true)
+                        animateGridCellHighlight(cell, true)
                         val dragged = event.clipData?.getItemAt(0)?.text?.toString().orEmpty()
                         val sourceIndex = slots.indexOf(dragged)
                         val destination = slots[index]
@@ -1590,7 +1601,7 @@ class MainActivity : Activity() {
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_EXITED -> {
-                        cell.background = gridCellBackground()
+                        animateGridCellHighlight(cell, false)
                         clearFolderPreview()
                         true
                     }
@@ -3384,6 +3395,23 @@ class MainActivity : Activity() {
 
             attachWidgetDragListeners(wrapper, wrapper, widgetId)
             if (widgetResizeModeId == widgetId) {
+                val selectionOutline = View(this).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.TRANSPARENT)
+                        setStroke(dp(2), NexisDesign.accentColor)
+                        cornerRadius = dp(settings.getWidgetCornerRadius()).toFloat()
+                    }
+                    alpha = 0f
+                    isClickable = false
+                    isFocusable = false
+                }
+                wrapper.addView(selectionOutline, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+                selectionOutline.animate().alpha(1f)
+                    .setDuration(NexisMotion.durationQuick).start()
+
                 fun addResizeHandle(handleGravity: Int, edge: String) {
                     val handle = View(this).apply {
                         background = GradientDrawable().apply {
@@ -3394,7 +3422,12 @@ class MainActivity : Activity() {
                         contentDescription = "Resize widget $edge edge"
                     }
                     val handleParams = FrameLayout.LayoutParams(dp(18), dp(18), handleGravity)
+                    handle.alpha = 0f
+                    handle.scaleX = 0.72f
+                    handle.scaleY = 0.72f
                     wrapper.addView(handle, handleParams)
+                    handle.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                        .setDuration(NexisMotion.durationQuick).start()
                     handle.setOnTouchListener(object : View.OnTouchListener {
                         var downX = 0f
                         var downY = 0f
