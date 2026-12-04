@@ -4035,10 +4035,15 @@ class MainActivity : Activity() {
             }
         }
         drawerDragZone = topDragZone
-        val dragZoneHeight = dp(34 + if (settings.getDrawerSearchVisible()) 48 else 0) +
-            statusBarInset
+        val baseDragZoneHeight = dp(34 + if (settings.getDrawerSearchVisible()) 48 else 0)
+        topDragZone.setOnApplyWindowInsetsListener { view, insets ->
+            val params = view.layoutParams
+            params.height = baseDragZoneHeight + insets.systemWindowInsetTop
+            view.layoutParams = params
+            insets
+        }
         drawer.addView(topDragZone, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dragZoneHeight, Gravity.TOP
+            ViewGroup.LayoutParams.MATCH_PARENT, baseDragZoneHeight + statusBarInset, Gravity.TOP
         ))
         // The full-screen drawer intentionally has no drag listener. It must not
         // capture drags that have moved over the home screen behind it.
