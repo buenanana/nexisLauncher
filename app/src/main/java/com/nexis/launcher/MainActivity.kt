@@ -3637,6 +3637,17 @@ class MainActivity : Activity() {
             clipToOutline = true
         }
 
+        // A soft, non-interactive glow behind the grab handle.
+        drawer.addView(View(this).apply {
+            isClickable = false
+            background = GradientDrawable().apply {
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = dp(104).toFloat()
+                setGradientCenter(0.5f, 0.55f)
+                colors = intArrayOf(Color.argb(48, 255, 255, 255), Color.TRANSPARENT)
+            }
+        }, FrameLayout.LayoutParams(dp(220), dp(112), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), 0, dp(18), dp(18))
@@ -3994,12 +4005,9 @@ class MainActivity : Activity() {
             )
         )
 
-        val topDragZone = TextView(this).apply {
-            text = "Move to home screen or dock"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTextColor(NexisDesign.accentColor)
-            background = NexisDesign.interactiveSurface(this@MainActivity, NexisDesign.selectedColor, 18)
+        val topDragZone = View(this).apply {
+            // This is an invisible drop target, not a visible header or panel.
+            background = ColorDrawable(Color.TRANSPARENT)
             visibility = View.GONE
             setOnDragListener { _, event ->
                 when (event.action) {
@@ -4007,7 +4015,7 @@ class MainActivity : Activity() {
                         event.clipDescription?.label == "nexis-drawer-app"
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> {
                         // Move the drawer out of the pointer's way while keeping it attached.
-                        // This allows the underlying home cells and dock to become drop targets.
+                        // This lets the underlying home cells and dock receive the drop.
                         drawer.animate().cancel()
                         drawerOpen = false
                         drawer.translationY = (root.height.takeIf { it > 0 }
@@ -4027,9 +4035,11 @@ class MainActivity : Activity() {
             }
         }
         drawerDragZone = topDragZone
+        val dragZoneHeight = dp(34 + if (settings.getDrawerSearchVisible()) 48 else 0) +
+            statusBarInset
         drawer.addView(topDragZone, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(52), Gravity.TOP
-        ).apply { leftMargin = dp(18); rightMargin = dp(18); topMargin = dp(8) })
+            ViewGroup.LayoutParams.MATCH_PARENT, dragZoneHeight, Gravity.TOP
+        ))
         // The full-screen drawer intentionally has no drag listener. It must not
         // capture drags that have moved over the home screen behind it.
 
