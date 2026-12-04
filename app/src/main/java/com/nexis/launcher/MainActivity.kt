@@ -4005,7 +4005,7 @@ class MainActivity : Activity() {
             )
         )
 
-        val topDragZone = View(this).apply {
+        val topDragZone = TextView(this).apply {
             // This is an invisible drop target, not a visible header or panel.
             background = ColorDrawable(Color.TRANSPARENT)
             visibility = View.GONE
