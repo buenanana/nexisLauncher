@@ -2703,6 +2703,23 @@ class MainActivity : Activity() {
                     height = dp(100)
                     setMargins(dp(3), dp(3), dp(3), dp(3))
                 })
+                if (packageName.isNotBlank()) {
+                    cell.alpha = 0f
+                    cell.scaleX = 0.94f
+                    cell.scaleY = 0.94f
+                    cell.animate().cancel()
+                    cell.postDelayed({
+                        if (cell.parent === grid) {
+                            cell.animate()
+                                .alpha(1f)
+                                .scaleX(1f)
+                                .scaleY(1f)
+                                .setDuration(190L)
+                                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                                .start()
+                        }
+                    }, index * 16L)
+                }
             }
 
             if (editing) {
@@ -2786,6 +2803,7 @@ class MainActivity : Activity() {
             NexisDesign.styleDialog(this, dialog)
             dialog.window?.let { window ->
                 window.setDimAmount(0.34f)
+                window.setWindowAnimations(android.R.style.Animation_Dialog)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                     window.setBackgroundBlurRadius(dp(24))
                 }
@@ -2794,6 +2812,18 @@ class MainActivity : Activity() {
                 minOf(dp(380), resources.displayMetrics.widthPixels - dp(32)),
                 WindowManager.LayoutParams.WRAP_CONTENT
             )
+            // A compact scale-and-fade makes the folder feel like it opens
+            // from the home screen without changing its existing dialog layout.
+            folderPanel.alpha = 0f
+            folderPanel.scaleX = 0.94f
+            folderPanel.scaleY = 0.94f
+            folderPanel.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(210L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .start()
         }
         dialog.show()
         dialog.window?.let { window ->
