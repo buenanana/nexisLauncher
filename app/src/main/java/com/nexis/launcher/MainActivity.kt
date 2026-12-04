@@ -1957,19 +1957,9 @@ class MainActivity : Activity() {
             val previewWidth = width.coerceAtLeast(1)
             val previewHeight = height.coerceAtLeast(1)
             val bitmap = Bitmap.createBitmap(previewWidth, previewHeight, Bitmap.Config.ARGB_8888)
+            // Keep the preview transparent so the live launcher wallpaper stays
+            // stationary underneath the sliding page content.
             val canvas = Canvas(bitmap)
-            val wallpaper = try {
-                WallpaperManager.getInstance(this).drawable
-            } catch (_: Exception) {
-                null
-            }
-            if (wallpaper != null) {
-                canvas.drawColor(Color.BLACK)
-                wallpaper.setBounds(0, 0, previewWidth, previewHeight)
-                wallpaper.draw(canvas)
-            } else {
-                canvas.drawColor(NexisDesign.backgroundColor)
-            }
             pageContainer.draw(canvas)
             bitmap
         } catch (_: Exception) {
