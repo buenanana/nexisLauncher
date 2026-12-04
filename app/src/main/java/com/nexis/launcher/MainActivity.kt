@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private var drawerAppsBuilt = false
     private var dockView: FrameLayout? = null
     private var drawerDragZone: TextView? = null
+    private var drawerDragGlow: View? = null
 
     private lateinit var root: FrameLayout
     private lateinit var home: LinearLayout
@@ -3637,16 +3638,18 @@ class MainActivity : Activity() {
             clipToOutline = true
         }
 
-        // A soft, non-interactive glow behind the grab handle.
-        drawer.addView(View(this).apply {
+        // Decorative drag feedback: white at the top, fading to transparent.
+        drawerDragGlow = View(this).apply {
             isClickable = false
-            background = GradientDrawable().apply {
-                gradientType = GradientDrawable.RADIAL_GRADIENT
-                gradientRadius = dp(104).toFloat()
-                setGradientCenter(0.5f, 0.55f)
-                colors = intArrayOf(Color.argb(48, 255, 255, 255), Color.TRANSPARENT)
-            }
-        }, FrameLayout.LayoutParams(dp(220), dp(112), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            visibility = View.GONE
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(82, 255, 255, 255), Color.TRANSPARENT)
+            )
+        }
+        drawer.addView(drawerDragGlow, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(112), Gravity.TOP
+        ))
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -4025,6 +4028,7 @@ class MainActivity : Activity() {
                         true
                     }
                     android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                        drawerDragGlow?.visibility = View.GONE
                         drawer.visibility = View.GONE
                         drawer.translationY = 0f
                         drawer.alpha = 1f
@@ -4506,10 +4510,15 @@ class MainActivity : Activity() {
                                 val packageName = info.activityInfo.packageName
                                 val clip = ClipData.newPlainText("nexis-drawer-app", packageName)
                                 drawerDragZone?.visibility = View.VISIBLE
+                                drawerDragGlow?.visibility = View.VISIBLE
+                                drawerDragGlow?.alpha = 1f
                                 val started = touched.startDragAndDrop(
                                     clip, View.DragShadowBuilder(touched), packageName, 0
                                 )
-                                if (!started) drawerDragZone?.visibility = View.GONE
+                                if (!started) {
+                                    drawerDragZone?.visibility = View.GONE
+                                    drawerDragGlow?.visibility = View.GONE
+                                }
                                 true
                             } else dragging || longPressHandled
                         }
@@ -4549,10 +4558,15 @@ class MainActivity : Activity() {
         appIconView.setOnLongClickListener {
             val clip = ClipData.newPlainText("nexis-drawer-app", packageName)
             drawerDragZone?.visibility = View.VISIBLE
+            drawerDragGlow?.visibility = View.VISIBLE
+            drawerDragGlow?.alpha = 1f
             val started = appIconView.startDragAndDrop(
                 clip, View.DragShadowBuilder(appIconView), packageName, 0
             )
-            if (!started) drawerDragZone?.visibility = View.GONE
+            if (!started) {
+                drawerDragZone?.visibility = View.GONE
+                drawerDragGlow?.visibility = View.GONE
+            }
             root.removeView(overlay); contextMenuOverlay = null
             true
         }
