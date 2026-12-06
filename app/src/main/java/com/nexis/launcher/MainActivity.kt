@@ -118,6 +118,7 @@ class MainActivity : Activity() {
         get() = settings.getPageCount()
 
     private var drawerOpen = false
+    private var animateDrawerContents = false
     private var contextMenuOverlay: FrameLayout? = null
     private var pendingCustomIconPackage: String? = null
     private val customIconRequest = 4301
@@ -429,6 +430,9 @@ class MainActivity : Activity() {
         drawerOpen = open
         if (open) {
             drawer.visibility = View.VISIBLE
+            // Animate the app grid only for the opening transition, not on every
+            // subsequent search keystroke or catalog refresh.
+            animateDrawerContents = true
             // Populate on every opening route, including swipe gestures that bypass
             // showDrawer(). If discovery is still running, its completion callback
             // will render the apps once the catalog is ready.
@@ -4235,7 +4239,22 @@ class MainActivity : Activity() {
                 }
             }
             targetGrid.addView(item, params)
+            if (animateDrawerContents) {
+                item.alpha = 0f
+                item.scaleX = 0.92f
+                item.scaleY = 0.92f
+                item.translationY = dp(10).toFloat()
+                NexisMotion.enter(item, NexisMotion.Component.DRAWER)
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .translationY(0f)
+                    .setStartDelay((index * 18L).coerceAtMost(240L))
+                    .setDuration(NexisMotion.duration(220L, NexisMotion.Component.DRAWER))
+                    .start()
+            }
         }
+        animateDrawerContents = false
         appGrid.requestLayout()
         appGrid.invalidate()
         gridPages.forEach { it.requestLayout(); it.invalidate() }
