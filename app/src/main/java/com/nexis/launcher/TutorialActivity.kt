@@ -22,7 +22,9 @@ class TutorialActivity : Activity() {
     )
 
     private var page = 0
+    private var transitioning = false
     private lateinit var progress: TextView
+    private lateinit var card: LinearLayout
     private lateinit var title: TextView
     private lateinit var subtitle: TextView
     private lateinit var body: TextView
@@ -40,6 +42,7 @@ class TutorialActivity : Activity() {
         page = savedInstanceState?.getInt("tutorial_page", 0)?.coerceIn(0, steps.lastIndex) ?: 0
         buildUi()
         renderStep()
+        playEntrance()
     }
 
     private fun buildUi() {
@@ -57,7 +60,7 @@ class TutorialActivity : Activity() {
         root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
         root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
-        val card = LinearLayout(this).apply {
+        card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(22), dp(28), dp(22), dp(28))
@@ -80,7 +83,7 @@ class TutorialActivity : Activity() {
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         back = NexisDesign.text(this, "Back", 14f, NexisDesign.mutedTextColor, true).apply {
             gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); isClickable = true; isFocusable = true
-            setOnClickListener { if (page > 0) { page--; renderStep() } }
+            setOnClickListener { if (!transitioning && page > 0) changeStep(-1) }
         }
         controls.addView(back, LinearLayout.LayoutParams(0, dp(48), 1f))
         val skip = NexisDesign.text(this, "Skip", 14f, NexisDesign.mutedTextColor, true).apply {
@@ -92,11 +95,82 @@ class TutorialActivity : Activity() {
             gravity = Gravity.CENTER; setPadding(dp(16), dp(13), dp(16), dp(13))
             background = NexisDesign.rounded(this@TutorialActivity, NexisDesign.buttonColor, 18)
             isClickable = true; isFocusable = true
-            setOnClickListener { if (page < steps.lastIndex) { page++; renderStep() } else finishTutorial() }
+            setOnClickListener {
+                if (!transitioning) {
+                    if (page < steps.lastIndex) changeStep(1) else finishTutorial()
+                }
+            }
         }
         controls.addView(next, LinearLayout.LayoutParams(0, dp(48), 1f))
         root.addView(controls, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         setContentView(root)
+    }
+
+    private fun playEntrance() {
+        card.alpha = 0f
+        card.scaleX = 0.97f
+        card.scaleY = 0.97f
+        card.translationY = dp(12).toFloat()
+        progress.alpha = 0f
+        card.post {
+            if (isFinishing || isDestroyed) return@post
+            NexisMotion.enter(card, NexisMotion.Component.PAGE)
+                .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                .setDuration(NexisMotion.duration(260L, NexisMotion.Component.PAGE))
+                .start()
+            NexisMotion.enter(progress, NexisMotion.Component.PAGE)
+                .alpha(1f)
+                .setDuration(NexisMotion.duration(220L, NexisMotion.Component.PAGE))
+                .start()
+        }
+    }
+
+    private fun changeStep(direction: Int) {
+        if (transitioning || page + direction !in steps.indices) return
+        transitioning = true
+        updateControls()
+
+        NexisMotion.animate(card, NexisMotion.Component.PAGE)
+            .alpha(0f)
+            .translationX((-direction * dp(22)).toFloat())
+            .scaleX(0.985f)
+            .scaleY(0.985f)
+            .setDuration(NexisMotion.duration(105L, NexisMotion.Component.PAGE))
+            .withEndAction {
+                if (isFinishing || isDestroyed) return@withEndAction
+                page += direction
+                renderStep()
+                card.translationX = (direction * dp(22)).toFloat()
+                card.alpha = 0f
+                card.scaleX = 0.985f
+                card.scaleY = 0.985f
+                NexisMotion.enter(card, NexisMotion.Component.PAGE)
+                    .alpha(1f)
+                    .translationX(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(NexisMotion.duration(190L, NexisMotion.Component.PAGE))
+                    .withEndAction {
+                        transitioning = false
+                        updateControls()
+                    }
+                    .start()
+            }
+            .start()
+
+        NexisMotion.animate(progress, NexisMotion.Component.PAGE)
+            .alpha(0f)
+            .setDuration(NexisMotion.duration(90L, NexisMotion.Component.PAGE))
+            .withEndAction {
+                if (!isFinishing && !isDestroyed) {
+                    progress.text = "GETTING STARTED  •  ${page + 1} OF ${steps.size}"
+                    NexisMotion.enter(progress, NexisMotion.Component.PAGE)
+                        .alpha(1f)
+                        .setDuration(NexisMotion.duration(140L, NexisMotion.Component.PAGE))
+                        .start()
+                }
+            }
+            .start()
     }
 
     private fun renderStep() {
@@ -106,9 +180,14 @@ class TutorialActivity : Activity() {
         title.text = step.title
         subtitle.text = step.subtitle
         body.text = step.body
+        updateControls()
+    }
+
+    private fun updateControls() {
         back.alpha = if (page == 0) 0.35f else 1f
-        back.isEnabled = page > 0
+        back.isEnabled = page > 0 && !transitioning
         next.text = if (page == steps.lastIndex) "Get started" else "Next"
+        next.isEnabled = !transitioning
     }
 
     private fun finishTutorial() {
