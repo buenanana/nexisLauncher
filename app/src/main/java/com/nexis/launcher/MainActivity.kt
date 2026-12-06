@@ -128,7 +128,6 @@ class MainActivity : Activity() {
     private lateinit var pageEditorIndicators: LinearLayout
     private lateinit var pageEditorPageLabel: TextView
     private var navigatingPage = false
-    private var refreshOnResume = false
     private var drawerGestureActive = false
     private var homeDrawerGestureIntent = false
     private var activeHomeDragView: View? = null
@@ -837,13 +836,6 @@ class MainActivity : Activity() {
             return
         }
 
-        if (refreshOnResume) {
-            refreshOnResume = false
-            // Keep the current home page when settings changes require a rebuild.
-            settings.setCurrentPage(currentPage)
-            recreate()
-        }
-
         if (android.os.Build.VERSION.SDK_INT < 33 &&
             checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -865,8 +857,6 @@ class MainActivity : Activity() {
     }
 
     private fun openSettings() {
-        refreshOnResume = true
-
         startActivity(
             Intent(this, SettingsActivity::class.java)
         )
