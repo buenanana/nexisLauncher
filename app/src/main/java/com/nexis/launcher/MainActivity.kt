@@ -1995,6 +1995,10 @@ class MainActivity : Activity() {
                 background = rounded(NexisDesign.surfaceColor, 22)
                 clipToOutline = true
                 elevation = dp(if (index == editorPage) 7 else 2).toFloat()
+                alpha = 0f
+                scaleX = 0.94f
+                scaleY = 0.94f
+                translationY = dp(18).toFloat()
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -2078,11 +2082,23 @@ class MainActivity : Activity() {
             pages.addView(card, LinearLayout.LayoutParams(dp(190), dp(340)).apply {
                 setMargins(dp(5), dp(4), dp(11), dp(4))
             })
+            NexisMotion.enter(card, NexisMotion.Component.PAGE)
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setStartDelay(index * 38L)
+                .setDuration(NexisMotion.duration(260L, NexisMotion.Component.PAGE))
+                .start()
         }
 
         val addPage = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            alpha = 0f
+            scaleX = 0.94f
+            scaleY = 0.94f
+            translationY = dp(18).toFloat()
             background = NexisDesign.interactiveSurface(
                 this@MainActivity, NexisDesign.elevatedSurfaceColor, NexisDesign.radiusLarge
             )
@@ -2115,6 +2131,14 @@ class MainActivity : Activity() {
         pages.addView(addPage, LinearLayout.LayoutParams(dp(130), dp(340)).apply {
             setMargins(dp(2), dp(4), dp(5), dp(4))
         })
+        NexisMotion.enter(addPage, NexisMotion.Component.PAGE)
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .translationY(0f)
+            .setStartDelay(pageCount * 38L)
+            .setDuration(NexisMotion.duration(280L, NexisMotion.Component.PAGE))
+            .start()
 
         strip.addView(pages, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -2133,6 +2157,9 @@ class MainActivity : Activity() {
                 text = if (index == defaultPage) "●" else "○"
                 textSize = 17f
                 gravity = Gravity.CENTER
+                alpha = 0f
+                scaleX = 0.75f
+                scaleY = 0.75f
                 setTextColor(if (index == defaultPage) NexisDesign.accentColor else mutedColor)
                 setPadding(dp(5), 0, dp(5), 0)
                 contentDescription = "Set page ${index + 1} as default"
@@ -2142,6 +2169,13 @@ class MainActivity : Activity() {
                 }
             }
             pageEditorIndicators.addView(indicator)
+            NexisMotion.enter(indicator, NexisMotion.Component.PAGE)
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setStartDelay(index * 32L)
+                .setDuration(NexisMotion.duration(190L, NexisMotion.Component.PAGE))
+                .start()
         }
     }
 
