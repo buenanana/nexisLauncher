@@ -27,6 +27,7 @@ class SearchActivity : Activity() {
     private lateinit var empty: TextView
     private lateinit var settings: LauncherSettings
     private var allApps: List<ResolveInfo> = emptyList()
+    private var animateSearchChanges = false
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
     private val primary: Int get() = NexisDesign.textColor
     private val muted: Int get() = NexisDesign.mutedTextColor
@@ -35,6 +36,7 @@ class SearchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = LauncherSettings(this)
+        NexisMotion.configure(this)
         NexisDesign.configure(this)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         NexisDesign.configureLauncherSystemBars(this, settings)
@@ -117,6 +119,16 @@ class SearchActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        listOf(header, searchSurface).forEachIndexed { index, view ->
+            view.alpha = 0f
+            view.translationY = dp(8).toFloat()
+            NexisMotion.enter(view, NexisMotion.Component.SEARCH)
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(index * 45L)
+                .setDuration(NexisMotion.duration(180L, NexisMotion.Component.SEARCH))
+                .start()
+        }
 
         allApps = try {
             packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -125,7 +137,7 @@ class SearchActivity : Activity() {
         } catch (_: Exception) { emptyList() }
         queryField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderResults(s?.toString().orEmpty()) }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { animateSearchChanges = true; renderResults(s?.toString().orEmpty()) }
             override fun afterTextChanged(s: Editable?) {}
         })
         renderResults("")
@@ -180,14 +192,60 @@ class SearchActivity : Activity() {
     private fun renderResults(query: String) {
         results.removeAllViews()
         val searching = query.isNotBlank()
-        recentSection.visibility = if (searching) View.GONE else View.VISIBLE
+        val recentTargetVisibility = if (searching) View.GONE else View.VISIBLE
+        if (recentSection.visibility != recentTargetVisibility) {
+            recentSection.animate().cancel()
+            if (animateSearchChanges && recentTargetVisibility == View.VISIBLE) {
+                recentSection.visibility = View.VISIBLE
+                recentSection.alpha = 0f
+                recentSection.translationY = dp(6).toFloat()
+                NexisMotion.enter(recentSection, NexisMotion.Component.SEARCH)
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(NexisMotion.duration(170L, NexisMotion.Component.SEARCH))
+                    .start()
+            } else if (animateSearchChanges) {
+                NexisMotion.animate(recentSection, NexisMotion.Component.SEARCH)
+                    .alpha(0f)
+                    .translationY(-dp(4).toFloat())
+                    .setDuration(NexisMotion.duration(130L, NexisMotion.Component.SEARCH))
+                    .withEndAction {
+                        if (queryField.text.isNotBlank()) recentSection.visibility = View.GONE
+                        recentSection.alpha = 1f
+                        recentSection.translationY = 0f
+                    }
+                    .start()
+            } else {
+                recentSection.visibility = recentTargetVisibility
+            }
+        }
         if (!searching) renderRecentSearches()
         val matches = if (searching) allApps.filter {
             try { it.loadLabel(packageManager).toString().contains(query, true) } catch (_: Exception) { false }
         }.take(80) else emptyList()
-        empty.visibility = if (searching && matches.isEmpty()) View.VISIBLE else View.GONE
+        val showEmpty = searching && matches.isEmpty()
+        if (showEmpty && empty.visibility != View.VISIBLE) {
+            empty.visibility = View.VISIBLE
+            empty.alpha = if (animateSearchChanges) 0f else 1f
+            if (animateSearchChanges) {
+                NexisMotion.enter(empty, NexisMotion.Component.SEARCH)
+                    .alpha(1f)
+                    .setDuration(NexisMotion.duration(160L, NexisMotion.Component.SEARCH))
+                    .start()
+            }
+        } else if (!showEmpty && empty.visibility == View.VISIBLE) {
+            if (animateSearchChanges) {
+                NexisMotion.animate(empty, NexisMotion.Component.SEARCH)
+                    .alpha(0f)
+                    .setDuration(NexisMotion.duration(110L, NexisMotion.Component.SEARCH))
+                    .withEndAction { empty.visibility = View.GONE; empty.alpha = 1f }
+                    .start()
+            } else {
+                empty.visibility = View.GONE
+            }
+        }
         val columnWidth = (resources.displayMetrics.widthPixels - dp(40)) / 3
-        matches.forEach { info ->
+        matches.forEachIndexed { index, info ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -220,6 +278,21 @@ class SearchActivity : Activity() {
                 GridLayout.spec(GridLayout.UNDEFINED),
                 GridLayout.spec(GridLayout.UNDEFINED, 1f)
             ).apply { width = columnWidth; height = dp(116) })
+            if (animateSearchChanges) {
+                cell.alpha = 0f
+                cell.scaleX = 0.96f
+                cell.scaleY = 0.96f
+                cell.translationY = dp(7).toFloat()
+                NexisMotion.enter(cell, NexisMotion.Component.SEARCH)
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .translationY(0f)
+                    .setStartDelay((index * 12L).coerceAtMost(84L))
+                    .setDuration(NexisMotion.duration(170L, NexisMotion.Component.SEARCH))
+                    .start()
+            }
         }
+        animateSearchChanges = false
     }
 }

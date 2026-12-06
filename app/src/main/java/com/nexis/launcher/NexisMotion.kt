@@ -19,6 +19,7 @@ object NexisMotion {
         DOCK("dock"),
         FOLDER("folder"),
         SETTINGS("settings"),
+        SEARCH("search"),
         PAGE("page"),
         OVERLAY("overlay"),
         ICON("icon"),
