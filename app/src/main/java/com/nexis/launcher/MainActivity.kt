@@ -128,6 +128,7 @@ class MainActivity : Activity() {
     private lateinit var pageEditorIndicators: LinearLayout
     private lateinit var pageEditorPageLabel: TextView
     private var navigatingPage = false
+    private var settingsSnapshotBefore: Map<String, *>? = null
     private var drawerGestureActive = false
     private var homeDrawerGestureIntent = false
     private var activeHomeDragView: View? = null
@@ -831,9 +832,20 @@ class MainActivity : Activity() {
         super.onResume()
 
         if (settings.consumeThemeRefresh()) {
+            settingsSnapshotBefore = null
             settings.setCurrentPage(currentPage)
             recreate()
             return
+        }
+
+        val previousSettings = settingsSnapshotBefore
+        if (previousSettings != null) {
+            settingsSnapshotBefore = null
+            val currentSettings = getSharedPreferences("nexis_launcher_settings", MODE_PRIVATE).all
+                .mapValues { (_, value) -> if (value is Set<*>) value.toSet() else value }
+            val changedKeys = (previousSettings.keys + currentSettings.keys)
+                .filterTo(mutableSetOf()) { previousSettings[it] != currentSettings[it] }
+            if (changedKeys.isNotEmpty()) applySettingsChanges(changedKeys)
         }
 
         if (android.os.Build.VERSION.SDK_INT < 33 &&
@@ -843,6 +855,68 @@ class MainActivity : Activity() {
             // Wallpaper IDs catch changes made in Settings or the wallpaper picker,
             // including cases where the color listener does not fire.
             loadWallpaperBlurAsync()
+        }
+    }
+
+    private fun applySettingsChanges(changedKeys: Set<String>) {
+        val homeChanged = changedKeys.any { it.startsWith("home_") || it == "clock_visible" }
+        val dockChanged = changedKeys.any { it.startsWith("dock_") }
+        val drawerChanged = changedKeys.any { it.startsWith("drawer_") || it.startsWith("search_") }
+        val iconsChanged = changedKeys.any {
+            it in setOf("icon_shape", "selected_icon_pack", "icon_size", "monochrome_icons_enabled") ||
+                it.startsWith("custom_app_icon_")
+        }
+        val appsChanged = "hidden_apps" in changedKeys || "demo_mode_enabled" in changedKeys
+        val pageChanged = homeChanged || iconsChanged ||
+            changedKeys.any { it.startsWith("widget_") || it.startsWith("folder_") }
+
+        if (pageChanged) {
+            updatePage()
+            if (::home.isInitialized) {
+                home.setBackgroundColor(
+                    if (NexisDesign.homeBackgroundStyle == 1) NexisDesign.backgroundColor
+                    else Color.TRANSPARENT
+                )
+                val clockArea = home.getChildAt(0) as? LinearLayout
+                clockArea?.visibility = if (settings.getClockVisible()) View.VISIBLE else View.GONE
+                (clockArea?.getChildAt(0) as? TextClock)?.textSize = settings.getHomeClockSize().toFloat()
+                (clockArea?.getChildAt(1) as? TextClock)?.visibility =
+                    if (settings.getHomeDateVisible()) View.VISIBLE else View.GONE
+            }
+        }
+
+        if (dockChanged || iconsChanged) refreshDock()
+        if (drawerChanged || iconsChanged) refreshDrawer()
+
+        if (appsChanged && drawerAppsBuilt && ::search.isInitialized) {
+            showApps(search.text.toString())
+        }
+
+        if (changedKeys.any {
+                it.startsWith("status_bar_") || it.startsWith("navigation_bar_") ||
+                    it == "immersive_sticky_enabled"
+            }) {
+            NexisDesign.configureLauncherSystemBars(this, settings)
+        }
+
+        if (changedKeys.any { it.startsWith("motion_") }) NexisMotion.configure(this)
+    }
+
+    private fun refreshDrawer() {
+        if (!::root.isInitialized || !::drawer.isInitialized) return
+        val parent = drawer.parent as? ViewGroup ?: return
+        val index = parent.indexOfChild(drawer)
+        val params = drawer.layoutParams
+        val query = if (::search.isInitialized) search.text.toString() else ""
+        parent.removeView(drawer)
+        buildDrawer()
+        parent.addView(drawer, index.coerceAtLeast(0), params)
+        drawer.visibility = View.GONE
+        drawerOpen = false
+        drawerAppsBuilt = false
+        if (appPresentationReady) {
+            showApps(query)
+            drawerAppsBuilt = true
         }
     }
 
@@ -857,6 +931,8 @@ class MainActivity : Activity() {
     }
 
     private fun openSettings() {
+        settingsSnapshotBefore = getSharedPreferences("nexis_launcher_settings", MODE_PRIVATE).all
+            .mapValues { (_, value) -> if (value is Set<*>) value.toSet() else value }
         startActivity(
             Intent(this, SettingsActivity::class.java)
         )

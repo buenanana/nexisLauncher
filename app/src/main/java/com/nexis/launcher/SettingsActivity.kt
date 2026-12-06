@@ -986,7 +986,6 @@ class SettingsActivity : Activity() {
                     listOf("Wallpaper", "Solid surface"),
                     settings.getHomeBackgroundStyle()) {
                     settings.setHomeBackgroundStyle(it)
-                    settings.requestThemeRefresh()
                 }
 
                 addSection(content, "DOCK")
@@ -995,28 +994,27 @@ class SettingsActivity : Activity() {
                     settings.getDockStyle()) {
                     settings.setDockStyle(it)
                     NexisDesign.configure(this)
-                    settings.requestThemeRefresh()
                 }
                 addSlider(content, "Dock opacity", 40, 100, settings.getDockOpacity()) {
                     settings.setDockOpacity(it)
                     NexisDesign.configure(this)
-                    settings.requestThemeRefresh()
                 }
                 addActionRow(content, "Reset dock appearance", "Restore frosted glass and default opacity") {
                     settings.setDockStyle(0)
                     settings.setDockOpacity(82)
-                    applyThemeRefresh()
+                    NexisDesign.configure(this)
+                    buildSettings()
                 }
 
                 addSection(content, "APP DRAWER")
                 addSlider(content, "Drawer background opacity", 40, 100, settings.getDrawerOpacity()) {
                     settings.setDrawerOpacity(it)
                     NexisDesign.configure(this)
-                    settings.requestThemeRefresh()
                 }
                 addActionRow(content, "Reset drawer appearance", "Restore default background opacity") {
                     settings.setDrawerOpacity(86)
-                    applyThemeRefresh()
+                    NexisDesign.configure(this)
+                    buildSettings()
                 }
                 addActionRow(content, "Reset entire theme", "Restore the default Titanium setup") {
                     android.app.AlertDialog.Builder(this)
