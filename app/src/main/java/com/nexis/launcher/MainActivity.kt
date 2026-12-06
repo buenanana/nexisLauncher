@@ -831,22 +831,23 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
 
-        if (settings.consumeThemeRefresh()) {
-            settingsSnapshotBefore = null
+        val previousSettings = settingsSnapshotBefore
+        settingsSnapshotBefore = null
+        val changedKeys = if (previousSettings != null) {
+            val currentSettings = getSharedPreferences("nexis_launcher_settings", MODE_PRIVATE).all
+                .mapValues { (_, value) -> if (value is Set<*>) value.toSet() else value }
+            (previousSettings.keys + currentSettings.keys)
+                .filterTo(mutableSetOf()) { it != "theme_refresh_pending" && previousSettings[it] != currentSettings[it] }
+        } else {
+            emptySet()
+        }
+        val themeRefreshRequested = settings.consumeThemeRefresh()
+        if (themeRefreshRequested && changedKeys.isNotEmpty()) {
             settings.setCurrentPage(currentPage)
             recreate()
             return
         }
-
-        val previousSettings = settingsSnapshotBefore
-        if (previousSettings != null) {
-            settingsSnapshotBefore = null
-            val currentSettings = getSharedPreferences("nexis_launcher_settings", MODE_PRIVATE).all
-                .mapValues { (_, value) -> if (value is Set<*>) value.toSet() else value }
-            val changedKeys = (previousSettings.keys + currentSettings.keys)
-                .filterTo(mutableSetOf()) { previousSettings[it] != currentSettings[it] }
-            if (changedKeys.isNotEmpty()) applySettingsChanges(changedKeys)
-        }
+        if (changedKeys.isNotEmpty()) applySettingsChanges(changedKeys)
 
         if (android.os.Build.VERSION.SDK_INT < 33 &&
             checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
@@ -874,7 +875,7 @@ class MainActivity : Activity() {
             updatePage()
             if (::home.isInitialized) {
                 home.setBackgroundColor(
-                    if (NexisDesign.homeBackgroundStyle == 1) NexisDesign.backgroundColor
+                    if (settings.getHomeBackgroundStyle() == 1) NexisDesign.backgroundColor
                     else Color.TRANSPARENT
                 )
                 val clockArea = home.getChildAt(0) as? LinearLayout
@@ -944,7 +945,7 @@ class MainActivity : Activity() {
         home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(
-                if (NexisDesign.homeBackgroundStyle == 1) NexisDesign.backgroundColor
+                if (settings.getHomeBackgroundStyle() == 1) NexisDesign.backgroundColor
                 else Color.TRANSPARENT
             )
             setPadding(dp(22), dp(35), dp(22), dp(18))
