@@ -1,0 +1,47 @@
+name: Clean up old Actions artifacts
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview deletions without deleting anything"
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete artifacts older than 5 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        run: |
+          cutoff=$(date -u -d '5 days ago' +%s)
+
+          echo "Looking for Actions artifacts older than 5 days..."
+
+          ids=$(gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+            --jq ".artifacts[] | select(.expired == false and (.created_at | fromdate) < ${cutoff}) | .id")
+
+          if [ -z "$ids" ]; then
+            echo "No old artifacts found."
+            exit 0
+          fi
+
+          for id in $ids; do
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "DRY RUN: Would delete artifact $id"
+            else
+              gh api --method DELETE \
+                "repos/${GITHUB_REPOSITORY}/actions/artifacts/$id"
+              echo "Deleted artifact $id"
+            fi
+          done
